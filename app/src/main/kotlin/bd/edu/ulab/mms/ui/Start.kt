@@ -1,11 +1,10 @@
 package bd.edu.ulab.mms.ui
 
 import android.content.Context
-import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -14,10 +13,12 @@ import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
@@ -34,17 +35,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.res.colorResource
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.BuildConfig
-import bd.edu.ulab.mms.R
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.isNewer
 import bd.edu.ulab.mms.data.openInBrowser
@@ -106,14 +103,23 @@ fun SignInPage(error: String?, busy: Boolean, onSignIn: () -> Unit) {
             verticalArrangement = Arrangement.spacedBy(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Image(painterResource(R.drawable.ic_foreground), null, Modifier.size(96.dp).clip(RoundedCornerShape(24.dp)).background(colorResource(R.color.brand)))
+            Logo(88)
             Text(info?.name ?: "ULAB MMS", style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.SemiBold, textAlign = TextAlign.Center)
             Text("Marks, attendance and capstone, for students and teachers.", color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = TextAlign.Center)
+            Block {
+                listOf(
+                    Icons.Outlined.Assessment to "Marks and grades as they come in",
+                    Icons.Outlined.QrCodeScanner to "Attendance with one scan",
+                    Icons.Outlined.Notifications to "Updates and deadlines on your phone",
+                ).forEach { (icon, text) ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { IconSpot(icon, size = 36); Text(text, style = MaterialTheme.typography.bodyMedium) }
+                }
+            }
             if (error != null) Notice(error)
             Button(onClick = onSignIn, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
-                if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text("Sign in")
+                if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text("Sign in", style = MaterialTheme.typography.titleMedium)
             }
-            Quiet("Your browser opens so you can sign in with the account you use on the website, then brings you back here.", Modifier.fillMaxWidth())
+            Quiet("Your browser opens so you can sign in with the account you use on the website, then brings you back here.", Modifier.fillMaxWidth(), TextAlign.Center)
             TextButton(onClick = { openInBrowser(context, app.session.server.toUri()) }) { Text("Open the website") }
             if (BuildConfig.DEBUG) TextButton(onClick = { editServer = true }) { Text("Server: ${app.session.server}") }
         }

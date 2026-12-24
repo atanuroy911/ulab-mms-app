@@ -1,15 +1,18 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
+import bd.edu.ulab.mms.ui.Button
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
@@ -22,6 +25,7 @@ import androidx.compose.runtime.saveable.mapSaver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshots.SnapshotStateMap
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -37,6 +41,7 @@ import bd.edu.ulab.mms.graphql.type.MarkInput
 import bd.edu.ulab.mms.ui.Ask
 import bd.edu.ulab.mms.ui.Block
 import bd.edu.ulab.mms.ui.CardList
+import bd.edu.ulab.mms.ui.Initials
 import bd.edu.ulab.mms.ui.LoadedPage
 import bd.edu.ulab.mms.ui.Notice
 import bd.edu.ulab.mms.ui.Page
@@ -132,18 +137,23 @@ private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: Snaps
         if (next == saved) { typed.remove(s.recordId) } else { typed[s.recordId] = next }
     }
     val entry = typed[s.recordId]?.let { MarkEntry.read(it, e.cos, e.outOf) }
-    Text(s.name, fontWeight = FontWeight.Medium)
-    Quiet(s.studentId)
-    if (s.withdrawn) Tag("Withdrawn")
-    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        boxes.forEachIndexed { i, text ->
-            OutlinedTextField(
-                text, { change(i, it) }, Modifier.width(if (e.cos == 0) 140.dp else 96.dp), singleLine = true,
-                label = { Text(if (e.cos == 0) "Mark" else if (i < e.cos) "CO${i + 1}" else "Non-CO") },
-                isError = entry is MarkEntry.Wrong,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
-            )
+    val field: @Composable (Int, String, Dp) -> Unit = { i, label, width ->
+        OutlinedTextField(
+            boxes[i], { change(i, it) }, Modifier.width(width), singleLine = true, label = { Text(label) }, isError = entry is MarkEntry.Wrong,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
+        )
+    }
+    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Initials(s.name)
+        Column(Modifier.weight(1f)) {
+            Text(s.name, fontWeight = FontWeight.Medium)
+            Quiet(s.studentId)
         }
+        if (e.cos == 0) field(0, "Mark", 104.dp)
+    }
+    if (s.withdrawn) Tag("Withdrawn")
+    if (e.cos > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        boxes.indices.forEach { i -> field(i, if (i < e.cos) "CO${i + 1}" else "Non-CO", 96.dp) }
     }
     when (entry) {
         is MarkEntry.Wrong -> Text(entry.why, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)

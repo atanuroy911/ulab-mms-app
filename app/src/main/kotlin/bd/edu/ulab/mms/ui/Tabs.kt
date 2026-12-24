@@ -1,27 +1,62 @@
 package bd.edu.ulab.mms.ui
 
-import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.CubicBezierEasing
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.Scaffold
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.NavController
 import androidx.navigation.NavGraph.Companion.findStartDestination
 import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 
-class Tab(val route: String, val label: String, val icon: ImageVector, val badge: Int = 0)
+/** `here`: the filled icon, for the page you are on. */
+class Tab(val route: String, val label: String, val icon: ImageVector, val here: ImageVector, val badge: Int = 0)
 
 fun NavController.toTab(route: String) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = true }
@@ -29,25 +64,56 @@ fun NavController.toTab(route: String) = navigate(route) {
     restoreState = true
 }
 
-/** The bar at the bottom on the main pages; the pages under them have the whole screen. */
+private val BAR = 68.dp
+
+/** The main pages, with the tabs floating over them; the pages under them have the whole screen. */
 @Composable
-fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(), pages: NavGraphBuilder.() -> Unit) {
+fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(), actions: @Composable RowScope.() -> Unit = {}, pages: NavGraphBuilder.() -> Unit) {
     val entry by nav.currentBackStackEntryAsState()
     val at = entry?.destination?.route
-    Scaffold(
-        bottomBar = {
-            if (at == null || tabs.any { it.route == at }) NavigationBar {
-                tabs.forEach { t ->
-                    NavigationBarItem(
-                        selected = at == t.route,
-                        onClick = { nav.toTab(t.route) },
-                        icon = { BadgedBox(badge = { if (t.badge > 0) Badge { Text(if (t.badge > 99) "99+" else "${t.badge}") } }) { Icon(t.icon, null) } },
-                        label = { Text(t.label) },
-                    )
-                }
+    val onTab = at == null || tabs.any { it.route == at }
+    val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    Box(Modifier.fillMaxSize()) {
+        CompositionLocalProvider(LocalBarActions provides actions) {
+            NavHost(
+                nav, startDestination = tabs.first().route,
+                enterTransition = { fadeIn(tween(220)) + if (targetState.isTab(tabs)) EnterTransition.None else slideInHorizontally(tween(320, easing = Glide)) { it / 4 } },
+                exitTransition = { fadeOut(tween(140)) },
+                popEnterTransition = { fadeIn(tween(220)) },
+                popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(320, easing = Glide)) { it / 4 } },
+            ) { pages() }
+        }
+        AnimatedVisibility(onTab, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(200)), exit = fadeOut(tween(120))) {
+            Surface(
+                Modifier.padding(start = 12.dp, end = 12.dp, bottom = below + 8.dp).widthIn(max = 560.dp).fillMaxWidth().height(BAR),
+                shape = RoundedCornerShape(22.dp), color = if (MaterialTheme.colorScheme.isDark) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 10.dp,
+            ) {
+                Row(Modifier.padding(6.dp).selectableGroup()) { tabs.forEach { t -> TabButton(t, at == t.route, Modifier.weight(1f)) { nav.toTab(t.route) } } }
             }
-        },
-        // The top belongs to each page's own bar.
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-    ) { inner -> NavHost(nav, startDestination = tabs.first().route, modifier = Modifier.padding(inner).consumeWindowInsets(inner), builder = pages) }
+        }
+    }
+}
+
+/** A main page: it leaves room for the tabs above it. */
+fun NavGraphBuilder.tab(route: String, page: @Composable () -> Unit) = composable(route) {
+    val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    CompositionLocalProvider(LocalTabsHeight provides BAR + 8.dp + below, content = page)
+}
+
+private fun NavBackStackEntry.isTab(tabs: List<Tab>) = tabs.any { it.route == destination.route }
+
+/** The curve the website moves by (iOS's own). */
+private val Glide = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+@Composable
+private fun TabButton(t: Tab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
+    val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
+    Column(
+        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).selectable(on, role = Role.Tab, onClick = onClick),
+        Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
+    ) {
+        BadgedBox(badge = { if (t.badge > 0) Badge { Text(if (t.badge > 99) "99+" else "${t.badge}") } }) { Icon(if (on) t.here else t.icon, null, Modifier.size(24.dp), tint = color) }
+        Text(t.label, style = MaterialTheme.typography.labelSmall, fontSize = 11.sp, color = if (on) MaterialTheme.colorScheme.onPrimaryContainer else color, maxLines = 1)
+    }
 }

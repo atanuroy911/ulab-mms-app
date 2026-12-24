@@ -1,44 +1,105 @@
 package bd.edu.ulab.mms.ui
 
+import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Shapes
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.LocalActivity
+import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.ColorScheme
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.ExperimentalTextApi
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.R
+import bd.edu.ulab.mms.data.Look
 
-// The website's colours (app/globals.css).
+// The website's colours (app/globals.css: :root and .dark), its font, and dark unless they choose otherwise.
 private val Light = lightColorScheme(
-    primary = Color(0xFF0B5C9E), onPrimary = Color.White,
-    primaryContainer = Color(0xFFD6E8F8), onPrimaryContainer = Color(0xFF06345B),
-    secondary = Color(0xFF4A6076), onSecondary = Color.White,
-    secondaryContainer = Color(0xFFDDE8F3), onSecondaryContainer = Color(0xFF1C3347),
-    background = Color(0xFFF8FAFC), onBackground = Color(0xFF0F172A),
-    surface = Color(0xFFF8FAFC), onSurface = Color(0xFF0F172A),
-    surfaceVariant = Color(0xFFE8EDF3), onSurfaceVariant = Color(0xFF526071),
+    primary = Color(0xFF005B9F), onPrimary = Color.White,
+    primaryContainer = Color(0xFFE0ECF5), onPrimaryContainer = Color(0xFF004A82),
+    secondary = Color(0xFF59656E), onSecondary = Color.White,
+    secondaryContainer = Color(0xFFF2F2F2), onSecondaryContainer = Color(0xFF111A22),
+    background = Color(0xFFF8F8F8), onBackground = Color(0xFF040C13),
+    surface = Color(0xFFF8F8F8), onSurface = Color(0xFF040C13),
+    surfaceVariant = Color(0xFFF2F2F2), onSurfaceVariant = Color(0xFF59656E),
     surfaceContainerLowest = Color.White, surfaceContainerLow = Color.White,
-    surfaceContainer = Color(0xFFF0F4F8), surfaceContainerHigh = Color(0xFFE9EEF4), surfaceContainerHighest = Color(0xFFE2E8F0),
-    outline = Color(0xFF8593A3), outlineVariant = Color(0xFFD9E0E8),
-    error = Color(0xFFB3261E), onError = Color.White, errorContainer = Color(0xFFFBE4E2), onErrorContainer = Color(0xFF7A1712),
+    surfaceContainer = Color(0xFFF2F2F2), surfaceContainerHigh = Color.White, surfaceContainerHighest = Color(0xFFE6E8EA),
+    outline = Color(0xFF8E8E8E), outlineVariant = Color(0xFFE1E3E5),
+    error = Color(0xFFC80009), onError = Color.White, errorContainer = Color(0xFFFCE5E6), onErrorContainer = Color(0xFF8C0006),
 )
 private val Dark = darkColorScheme(
-    primary = Color(0xFF7DBDF5), onPrimary = Color(0xFF05294A),
-    primaryContainer = Color(0xFF134B7C), onPrimaryContainer = Color(0xFFD6E8F8),
-    secondary = Color(0xFFB3C6D9), onSecondary = Color(0xFF1C3347),
-    secondaryContainer = Color(0xFF2B4259), onSecondaryContainer = Color(0xFFDDE8F3),
-    background = Color(0xFF111827), onBackground = Color(0xFFE5E9EF),
-    surface = Color(0xFF111827), onSurface = Color(0xFFE5E9EF),
-    surfaceVariant = Color(0xFF2A3544), onSurfaceVariant = Color(0xFFA9B5C3),
-    surfaceContainerLowest = Color(0xFF0D131F), surfaceContainerLow = Color(0xFF1B2432),
-    surfaceContainer = Color(0xFF1B2432), surfaceContainerHigh = Color(0xFF243042), surfaceContainerHighest = Color(0xFF2D3A4D),
-    outline = Color(0xFF74808F), outlineVariant = Color(0xFF334155),
-    error = Color(0xFFF5B5B0), onError = Color(0xFF5C120D), errorContainer = Color(0xFF7A231D), onErrorContainer = Color(0xFFFBE4E2),
+    primary = Color(0xFF0099F0), onPrimary = Color.White,
+    primaryContainer = Color(0xFF16344E), onPrimaryContainer = Color(0xFF6CC4FA),
+    secondary = Color(0xFFAAB1BC), onSecondary = Color(0xFF111827),
+    secondaryContainer = Color(0xFF374151), onSecondaryContainer = Color(0xFFF9FAFB),
+    background = Color(0xFF111827), onBackground = Color(0xFFF3F4F6),
+    surface = Color(0xFF111827), onSurface = Color(0xFFF3F4F6),
+    surfaceVariant = Color(0xFF374151), onSurfaceVariant = Color(0xFFAAB1BC),
+    surfaceContainerLowest = Color(0xFF0B111E), surfaceContainerLow = Color(0xFF1F2937),
+    surfaceContainer = Color(0xFF283341), surfaceContainerHigh = Color(0xFF1F2937), surfaceContainerHighest = Color(0xFF374151),
+    outline = Color(0xFF6B7584), outlineVariant = Color(0xFF353E4B),
+    error = Color(0xFFFF7A85), onError = Color(0xFF3B0009), errorContainer = Color(0xFF4A1C27), onErrorContainer = Color(0xFFFFD5D9),
 )
 
+@OptIn(ExperimentalTextApi::class)
+private val Geist = FontFamily(
+    listOf(FontWeight.Normal, FontWeight.Medium, FontWeight.SemiBold, FontWeight.Bold).map {
+        Font(R.font.geist, it, variationSettings = FontVariation.Settings(FontVariation.weight(it.weight)))
+    },
+)
+
+private fun Typography.map(f: (TextStyle) -> TextStyle) = Typography(
+    f(displayLarge), f(displayMedium), f(displaySmall), f(headlineLarge), f(headlineMedium), f(headlineSmall), f(titleLarge), f(titleMedium),
+    f(titleSmall), f(bodyLarge), f(bodyMedium), f(bodySmall), f(labelLarge), f(labelMedium), f(labelSmall),
+)
+
+private val Type = Typography().map { it.copy(fontFamily = Geist, letterSpacing = 0.sp) }.run {
+    copy(
+        displaySmall = displaySmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.8).sp),
+        headlineMedium = headlineMedium.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.6).sp),
+        headlineSmall = headlineSmall.copy(fontWeight = FontWeight.Bold, letterSpacing = (-0.4).sp),
+        titleLarge = titleLarge.copy(fontSize = 20.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.2).sp),
+        titleMedium = titleMedium.copy(fontWeight = FontWeight.SemiBold),
+    )
+}
+
+/** Text fields and small parts get the website's corners. */
+private val Rounded = Shapes(extraSmall = RoundedCornerShape(12.dp), small = RoundedCornerShape(10.dp))
+
 @Composable
-fun MmsTheme(content: @Composable () -> Unit) = MaterialTheme(colorScheme = if (isSystemInDarkTheme()) Dark else Light, content = content)
+fun MmsTheme(content: @Composable () -> Unit) {
+    val look by App.of(LocalContext.current).session.look.collectAsStateWithLifecycle()
+    val dark = when (look) { Look.DARK -> true; Look.LIGHT -> false; Look.PHONE -> isSystemInDarkTheme() }
+    val activity = LocalActivity.current as? ComponentActivity
+    // The clock and battery must stay readable when the app is dark and the phone isn't.
+    LaunchedEffect(dark) {
+        val none = Color.Transparent.toArgb()
+        val style = if (dark) SystemBarStyle.dark(none) else SystemBarStyle.light(none, none)
+        activity?.enableEdgeToEdge(style, style)
+    }
+    MaterialTheme(colorScheme = if (dark) Dark else Light, typography = Type, shapes = Rounded, content = content)
+}
+
+val ColorScheme.isDark get() = background.red < 0.5f
 
 /** Good / look at this, readable on cards in both themes. */
-val ColorScheme.good get() = if (background.red < 0.5f) Color(0xFF7FD6A4) else Color(0xFF14713F)
-val ColorScheme.warn get() = if (background.red < 0.5f) Color(0xFFF2C063) else Color(0xFF8A5300)
+val ColorScheme.good get() = if (isDark) Color(0xFF4ADE9B) else Color(0xFF14713F)
+val ColorScheme.warn get() = if (isDark) Color(0xFFFBBF24) else Color(0xFF8A5300)

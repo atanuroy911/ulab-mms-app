@@ -4,19 +4,29 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.outlined.Assignment
+import androidx.compose.material.icons.outlined.Bolt
+import androidx.compose.material.icons.outlined.Description
+import androidx.compose.material.icons.outlined.Edit
+import androidx.compose.material.icons.outlined.EditNote
+import androidx.compose.material.icons.outlined.EventAvailable
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.QrCode2
 import androidx.compose.material.icons.outlined.Search
-import androidx.compose.material3.Button
+import androidx.compose.material.icons.outlined.Speed
+import androidx.compose.material.icons.outlined.TableChart
+import androidx.compose.material.icons.outlined.Workspaces
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.PrimaryTabRow
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -33,26 +43,40 @@ import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.CloseClassMutation
 import bd.edu.ulab.mms.graphql.CourseClassesQuery
 import bd.edu.ulab.mms.graphql.CourseExamsQuery
+import bd.edu.ulab.mms.graphql.CourseOverviewQuery
 import bd.edu.ulab.mms.graphql.CourseStudentsQuery
 import bd.edu.ulab.mms.graphql.StartClassMutation
 import bd.edu.ulab.mms.ui.Ask
 import bd.edu.ulab.mms.ui.AttendanceBar
 import bd.edu.ulab.mms.ui.Block
+import bd.edu.ulab.mms.ui.Button
 import bd.edu.ulab.mms.ui.CardList
+import bd.edu.ulab.mms.ui.Choice
+import bd.edu.ulab.mms.ui.Empty
 import bd.edu.ulab.mms.ui.Heading
+import bd.edu.ulab.mms.ui.Initials
+import bd.edu.ulab.mms.ui.Item
+import bd.edu.ulab.mms.ui.Items
 import bd.edu.ulab.mms.ui.Line
 import bd.edu.ulab.mms.ui.LoadedPage
 import bd.edu.ulab.mms.ui.LocalAppInfo
 import bd.edu.ulab.mms.ui.Notice
+import bd.edu.ulab.mms.ui.OutlinedButton
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Quiet
 import bd.edu.ulab.mms.ui.Tag
+import bd.edu.ulab.mms.ui.Tile
+import bd.edu.ulab.mms.ui.Tiles
 import bd.edu.ulab.mms.ui.count
 import bd.edu.ulab.mms.ui.day
+import bd.edu.ulab.mms.ui.good
 import bd.edu.ulab.mms.ui.number
 import bd.edu.ulab.mms.ui.rememberAct
 import bd.edu.ulab.mms.ui.rememberLoaded
+import bd.edu.ulab.mms.ui.rememberWeb
+import bd.edu.ulab.mms.ui.tab
 import bd.edu.ulab.mms.ui.weight
+import kotlin.math.roundToInt
 
 @Composable
 fun CoursePage(id: String, back: () -> Unit, open: (String) -> Unit) {
@@ -60,11 +84,59 @@ fun CoursePage(id: String, back: () -> Unit, open: (String) -> Unit) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     Page(classes.data?.course?.let { c -> listOfNotNull(c.code, c.section?.let { "($it)" }).joinToString(" ") } ?: "Course", back) { m ->
         Column(m) {
-            PrimaryTabRow(tab) { listOf("Classes", "Students", "Marks").forEachIndexed { i, t -> Tab(tab == i, { tab = i }, text = { Text(t) }) } }
+            Choice(listOf(0 to "Overview", 1 to "Classes", 2 to "Students", 3 to "Marks"), tab, Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) { tab = it }
             when (tab) {
-                0 -> LoadedPage(classes) { d -> d.course?.let { Classes(it, open) } ?: Gone() }
-                1 -> Students(id)
+                0 -> Overview(id) { tab = it }
+                1 -> LoadedPage(classes) { d -> d.course?.let { Classes(it, open) } ?: Gone() }
+                2 -> Students(id)
                 else -> Exams(id, open)
+            }
+        }
+    }
+}
+
+/** Where the course stands, and everything about it that the website does. */
+@Composable
+private fun Overview(id: String, show: (Int) -> Unit) {
+    val web = rememberWeb()
+    val loaded = rememberLoaded("overview") { it.query(CourseOverviewQuery(id)) }
+    LoadedPage(loaded) { d ->
+        val c = d.course ?: return@LoadedPage Gone()
+        val entered = c.exams.sumOf { it.markedCount }
+        val share = if (c.exams.isEmpty() || c.studentCount == 0) 0f else entered / (c.exams.size * c.studentCount).toFloat()
+        val held = c.classes.map { it.classSummary }.filter { !it.open }
+        val came = held.sumOf { it.present + it.late }
+        val everyone = held.sumOf { it.present + it.late + it.absent }
+        CardList {
+            item {
+                Text(c.name, style = MaterialTheme.typography.headlineSmall)
+                Quiet(listOfNotNull(c.code, c.section?.let { "Sec $it" }, c.term).joinToString(" · "))
+            }
+            item {
+                Tiles(
+                    { Tile(Icons.Outlined.Groups, "${c.studentCount}", "Students", it) { show(2) } },
+                    { Tile(Icons.Outlined.EventAvailable, if (everyone == 0) "-" else "${(came * 100.0 / everyone).roundToInt()}%", "Attendance · ${count(held.size, "class", "classes")}", it) { show(1) } },
+                    { Tile(Icons.Outlined.EditNote, "${(share * 100).toInt()}%", "Marks entered · ${count(c.exams.size, "exam")}", it, share = share) { show(3) } },
+                    { Tile(Icons.Outlined.Speed, c.summary.average?.let(::number) ?: "-", "Class average so far", it) { show(2) } },
+                )
+            }
+            item { Heading("Do") }
+            item {
+                Items(
+                    Item(Icons.Outlined.QrCode2, "Take attendance", "Start a class or mark by hand") { show(1) },
+                    Item(Icons.Outlined.Edit, "Enter marks", "Choose an exam") { show(3) },
+                )
+            }
+            item { Heading("On the website") }
+            item {
+                Items(
+                    Item(Icons.AutoMirrored.Outlined.Assignment, "Exams and weights", "Add, change, CO marks", web = true) { web("/course/$id?view=exams") },
+                    Item(Icons.Outlined.TableChart, "Marks table and statistics", web = true) { web("/course/$id?view=marks") },
+                    Item(Icons.Outlined.Hub, "CO-PO", "Mapping and attainment", web = true) { web("/course/$id?view=copo") },
+                    Item(Icons.Outlined.Workspaces, "Project", "Groups and rubrics", web = true) { web("/course/$id?view=project") },
+                    Item(Icons.Outlined.Bolt, "Quick exams", web = true) { web("/course/$id?view=quickExam") },
+                    Item(Icons.Outlined.Description, "Course file, forms and settings", "Exports, grade changes, finishing the course", web = true) { web("/course/$id") },
+                )
             }
         }
     }
@@ -134,7 +206,10 @@ private fun Students(id: String) {
                 val s = list[i]
                 val who = s.student.studentFields
                 Block(onClick = { shown = if (shown == who.recordId) null else who.recordId }) {
-                    Line(who.name, s.grade?.let { "${number(s.total)} · $it" } ?: "${number(s.total)} of ${number(s.markedWeight)}", detail = who.studentId)
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Initials(who.name)
+                        Line(who.name, s.grade?.let { "${number(s.total)} · $it" } ?: "${number(s.total)} of ${number(s.markedWeight)}", Modifier.weight(1f), detail = who.studentId)
+                    }
                     if (s.probation) Tag("Probation")
                     if (shown == who.recordId) {
                         AttendanceBar(s.attendance.classes, s.attendance.attended, s.attendance.percent, LocalAppInfo.current?.attendanceMinPercent ?: 0)
@@ -167,12 +242,13 @@ private fun Exams(id: String, open: (String) -> Unit) {
     LoadedPage(loaded) { d ->
         val c = d.course ?: return@LoadedPage Gone()
         CardList {
-            if (c.exams.isEmpty()) item { Quiet("No exams yet. Add them on the website.") }
+            if (c.exams.isEmpty()) item { Empty(Icons.Outlined.Description, "No exams yet", "Add them on the website.") }
             items(c.exams.size, { c.exams[it].id }) { i ->
                 val e = c.exams[i]
                 val web = e.onlyOnWebsite
                 Block(onClick = { if (web == null) open("course/$id/exam/${e.id}") else openInBrowser(context, "$server/course/$id?view=marks".toUri()) }) {
                     Line(e.name, "${e.markedCount} of ${c.studentCount}", detail = "${category(e.category)} · out of ${number(e.outOf)} · ${weight(e.weight, e.weightShared)}${if (e.cos > 0) " · ${count(e.cos, "CO")}" else ""}")
+                    if (c.studentCount > 0) LinearProgressIndicator({ (e.markedCount / c.studentCount.toFloat()).coerceIn(0f, 1f) }, Modifier.fillMaxWidth(), color = if (e.markedCount >= c.studentCount) MaterialTheme.colorScheme.good else MaterialTheme.colorScheme.primary, drawStopIndicator = {}, gapSize = 0.dp)
                     e.average?.let { Quiet("Average ${number(it)}") }
                     if (web != null) Quiet("$web Opens on the website.")
                 }

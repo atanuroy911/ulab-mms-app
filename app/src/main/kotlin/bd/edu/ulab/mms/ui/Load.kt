@@ -1,14 +1,13 @@
 package bd.edu.ulab.mms.ui
 
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material3.Button
-import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -106,10 +105,11 @@ fun <T : Any> LoadedPage(loaded: Loaded<T>, modifier: Modifier = Modifier, conte
                 verticalArrangement = Arrangement.spacedBy(16.dp, Alignment.CenterVertically),
                 horizontalAlignment = Alignment.CenterHorizontally,
             ) {
+                IconSpot(Icons.Outlined.CloudOff, size = 72)
                 Text(error, textAlign = TextAlign.Center)
                 Button(onClick = { loaded.refresh() }) { Text("Try again") }
             }
-            else -> Box(Modifier.fillMaxSize(), Alignment.Center) { CircularProgressIndicator() }
+            else -> Skeleton()
         }
     }
 }

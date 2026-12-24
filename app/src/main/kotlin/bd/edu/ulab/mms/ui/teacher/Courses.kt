@@ -1,8 +1,18 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import bd.edu.ulab.mms.ui.Link
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.outlined.MenuBook
+import androidx.compose.material.icons.outlined.Groups
+import androidx.compose.material.icons.outlined.PendingActions
+import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -27,6 +37,9 @@ import bd.edu.ulab.mms.graphql.type.CapstoneRole
 import bd.edu.ulab.mms.graphql.type.CourseType
 import bd.edu.ulab.mms.ui.Block
 import bd.edu.ulab.mms.ui.CardList
+import bd.edu.ulab.mms.ui.Choice
+import bd.edu.ulab.mms.ui.CourseIcon
+import bd.edu.ulab.mms.ui.Empty
 import bd.edu.ulab.mms.ui.Heading
 import bd.edu.ulab.mms.ui.Line
 import bd.edu.ulab.mms.ui.LoadedPage
@@ -36,19 +49,40 @@ import bd.edu.ulab.mms.ui.Tag
 import bd.edu.ulab.mms.ui.count
 import bd.edu.ulab.mms.ui.number
 import bd.edu.ulab.mms.ui.rememberLoaded
+import bd.edu.ulab.mms.ui.tab
+import bd.edu.ulab.mms.ui.warn
 
 @Composable
-fun CoursesPage(onTodo: (Int) -> Unit, open: (String) -> Unit) = Page("My courses", null) { m ->
+fun CoursesPage(onTodo: (Int) -> Unit, toTodo: () -> Unit, open: (String) -> Unit) = Page("My courses", null) { m ->
     val courses = rememberLoaded("courses") { it.query(CoursesQuery()).courses }
-    // For the number on the To do tab.
+    // For the number on the To do tab, and the first of them here.
     val todo = rememberLoaded("attention") { it.query(AttentionQuery()).attention }
     LaunchedEffect(todo.data) { todo.data?.let { onTodo(it.size) } }
+    var type by rememberSaveable { mutableStateOf<CourseType?>(null) }
     var showDone by rememberSaveable { mutableStateOf(false) }
     LoadedPage(courses, m) { all ->
         val (done, now) = all.partition { it.finished }
+        val list = now.filter { type == null || it.type == type }
         CardList {
-            if (now.isEmpty()) item { Quiet("No running courses. Add one on the website.") }
-            items(now.size, { now[it].id }) { CourseCard(now[it], open) }
+            item { Quiet("${count(now.size, "course")} · ${count(now.sumOf { it.studentCount }, "student")}") }
+            if (now.any { it.type == CourseType.LAB } && now.any { it.type == CourseType.THEORY }) item { Choice(listOf(null to "All", CourseType.THEORY to "Theory", CourseType.LAB to "Lab"), type) { type = it } }
+            val waiting = todo.data.orEmpty()
+            if (waiting.isNotEmpty()) item {
+                Block(onClick = toTodo) {
+                    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                        Text("Needs attention", style = MaterialTheme.typography.titleMedium)
+                        Quiet("${waiting.size}")
+                    }
+                    waiting.take(2).forEach { a ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Outlined.PendingActions, null, tint = MaterialTheme.colorScheme.warn)
+                            Column { Quiet(a.where); Text(a.text, style = MaterialTheme.typography.bodyMedium) }
+                        }
+                    }
+                }
+            }
+            if (now.isEmpty()) item { Empty(Icons.AutoMirrored.Outlined.MenuBook, "No running courses", "Add one from More.") }
+            items(list.size, { list[it].id }) { CourseCard(list[it], open) }
             if (done.isNotEmpty()) {
                 item { TextButton(onClick = { showDone = !showDone }) { Text(if (showDone) "Hide finished courses" else "Finished courses (${done.size})") } }
                 if (showDone) items(done.size, { done[it].id }) { CourseCard(done[it], open) }
@@ -59,12 +93,16 @@ fun CoursesPage(onTodo: (Int) -> Unit, open: (String) -> Unit) = Page("My course
 
 @Composable
 private fun CourseCard(c: CoursesQuery.Course, open: (String) -> Unit) = Block(onClick = { open("course/${c.id}") }) {
-    Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-        Quiet(listOfNotNull(c.code, c.section?.let { "Section $it" }, if (c.type == CourseType.LAB) "Lab" else null).joinToString(" · "))
-        c.openClass?.let { Tag("Class open: ${it.present + it.late} in", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) }
+    Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+        CourseIcon(c.type == CourseType.LAB)
+        Column(Modifier.weight(1f), Arrangement.spacedBy(1.dp)) {
+            Text(c.name, style = MaterialTheme.typography.titleMedium)
+            Quiet(listOfNotNull(c.code, c.section?.let { "Sec $it" }, c.term).joinToString(" · "))
+            Quiet(listOfNotNull(count(c.studentCount, "student"), c.classTime).joinToString(" · "))
+        }
+        Icon(Icons.AutoMirrored.Filled.KeyboardArrowRight, null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
     }
-    Text(c.name, style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-    Quiet(listOfNotNull(c.term, count(c.studentCount, "student"), c.classTime).joinToString(" · "))
+    c.openClass?.let { Tag("Class open: ${it.present + it.late} in", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary) }
 }
 
 @Composable
@@ -75,15 +113,15 @@ fun TodoPage(onTodo: (Int) -> Unit, open: (String) -> Unit) = Page("To do", null
     LaunchedEffect(todo.data) { todo.data?.let { onTodo(it.size) } }
     LoadedPage(todo, m) { items ->
         CardList {
-            if (items.isEmpty()) item { Quiet("Nothing is waiting for you.") }
+            if (items.isEmpty()) item { Empty(Icons.Outlined.TaskAlt, "All done", "Nothing is waiting for you.") }
             items(items.size, { items[it].id }) { i ->
                 val a = items[i]
                 Block {
                     Quiet(a.where)
                     Text(a.text)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        a.courseId?.let { TextButton(onClick = { open("course/$it") }) { Text("Open course") } }
-                        TextButton(onClick = { openInBrowser(context, "$server${a.path}".toUri()) }) { Text("${a.action} on the website") }
+                    Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                        a.courseId?.let { Link("Open course") { open("course/$it") } }
+                        Link("${a.action} on the website") { openInBrowser(context, "$server${a.path}".toUri()) }
                     }
                 }
             }
@@ -98,7 +136,7 @@ fun CapstoneGroupsPage() = Page("Capstone groups", null) { m ->
     val groups = rememberLoaded("capstone") { it.query(CapstoneGroupsQuery()).capstoneGroups }
     LoadedPage(groups, m) { all ->
         CardList {
-            if (all.isEmpty()) item { Quiet("You supervise or evaluate no capstone groups.") }
+            if (all.isEmpty()) item { Empty(Icons.Outlined.Groups, "No capstone groups", "Groups you supervise or evaluate show up here.") }
             listOf(CapstoneRole.SUPERVISOR to "You supervise", CapstoneRole.EVALUATOR to "You evaluate").forEach { (role, title) ->
                 val mine = all.filter { it.role == role }.sortedByDescending { it.running }
                 if (mine.isEmpty()) return@forEach
@@ -122,5 +160,5 @@ private fun GroupCard(g: CapstoneGroupsQuery.CapstoneGroup, open: () -> Unit) = 
     }
     if (g.toReview > 0) Tag("${count(g.toReview, "journal entry", "journal entries")} to review")
     g.marksDue.forEach { d -> Tag("${d.part}: ${d.done} of ${d.of} marked") }
-    TextButton(onClick = open) { Text(if (g.toReview > 0 || g.marksDue.isNotEmpty()) "Review and mark on the website" else "Open on the website") }
+    Link(if (g.toReview > 0 || g.marksDue.isNotEmpty()) "Review and mark on the website" else "Open on the website", open)
 }

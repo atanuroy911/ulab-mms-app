@@ -2,6 +2,10 @@ query Courses { courses { id code name section term type finished studentCount c
 
 query Attention { attention { id kind where text action courseId path } }
 
+query CourseOverview($id: ID!) {
+  course(id: $id) { id code name section term studentCount classes { ...ClassSummary } exams { id markedCount } summary { average } }
+}
+
 query CourseClasses($id: ID!) {
   course(id: $id) {
     id code name section term studentCount archived

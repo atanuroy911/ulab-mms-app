@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // The server can refuse builds that are too old: minimumBuild in lib/graphql/resolvers.ts.
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
         buildConfigField("String", "SERVER", "\"https://mms.ulab.edu.bd\"")
     }
 

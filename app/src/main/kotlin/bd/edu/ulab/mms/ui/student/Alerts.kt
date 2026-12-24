@@ -4,7 +4,13 @@ import android.Manifest
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.material3.Button
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.size
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -13,8 +19,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.ApiException
@@ -23,7 +31,10 @@ import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.MarkNotificationsReadMutation
 import bd.edu.ulab.mms.graphql.MyNotificationsQuery
 import bd.edu.ulab.mms.ui.Block
+import bd.edu.ulab.mms.ui.Button
 import bd.edu.ulab.mms.ui.CardList
+import bd.edu.ulab.mms.ui.Empty
+import bd.edu.ulab.mms.ui.IconSpot
 import bd.edu.ulab.mms.ui.LoadedPage
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Quiet
@@ -31,7 +42,7 @@ import bd.edu.ulab.mms.ui.moment
 import bd.edu.ulab.mms.ui.rememberLoaded
 
 @Composable
-fun AlertsPage(onRead: () -> Unit) = Page("Updates", null) { m ->
+fun AlertsPage(back: () -> Unit, onRead: () -> Unit) = Page("Updates", back) { m ->
     val context = LocalContext.current
     val app = App.of(context)
     val notes = rememberLoaded("alerts") { it.query(MyNotificationsQuery()).myNotifications }
@@ -52,13 +63,18 @@ fun AlertsPage(onRead: () -> Unit) = Page("Updates", null) { m ->
                     Button(onClick = { ask.launch(Manifest.permission.POST_NOTIFICATIONS) }) { Text("Turn on") }
                 }
             }
-            if (d.items.isEmpty()) item { Quiet("Nothing yet. New marks, quick exams and deadlines show up here.") }
+            if (d.items.isEmpty()) item { Empty(Icons.Outlined.Notifications, "Nothing yet", "New marks, quick exams and deadlines show up here.") }
             items(d.items.size, { d.items[it].notificationFields.id }) { i ->
                 val n = d.items[i].notificationFields
                 Block(onClick = n.path?.let { path -> { openInBrowser(context, "${app.session.server}$path".toUri()) } }) {
-                    Text(n.title, fontWeight = if (n.read) FontWeight.Normal else FontWeight.Bold)
-                    if (n.body.isNotBlank()) Text(n.body, style = MaterialTheme.typography.bodyMedium)
-                    Quiet(moment(n.at))
+                    Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        if (n.read) IconSpot(Icons.Outlined.Notifications, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant, 40) else IconSpot(Icons.Filled.Notifications, size = 40)
+                        Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {
+                            Text(n.title, fontWeight = if (n.read) FontWeight.Normal else FontWeight.Bold)
+                            if (n.body.isNotBlank()) Text(n.body, style = MaterialTheme.typography.bodyMedium)
+                            Quiet(moment(n.at))
+                        }
+                    }
                 }
             }
         }

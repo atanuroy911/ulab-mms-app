@@ -2,7 +2,10 @@ package bd.edu.ulab.mms.data
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.res.Configuration
 import android.net.Uri
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import bd.edu.ulab.mms.App
 import android.os.Build
 import android.widget.Toast
 import androidx.browser.customtabs.CustomTabsIntent
@@ -27,7 +30,13 @@ data class Pkce(val verifier: String, val state: String) {
 /** Opens a page of the website over the app, in the phone's own browser. */
 fun openInBrowser(context: Context, uri: Uri) {
     try {
-        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+        // The browser's bar in the app's own colours.
+        val look = App.of(context).session.look.value
+        val phoneDark = context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES
+        val dark = look == Look.DARK || look == Look.PHONE && phoneDark
+        val bar = CustomTabColorSchemeParams.Builder().setToolbarColor(if (dark) 0xFF111827.toInt() else 0xFFF8F8F8.toInt()).build()
+        CustomTabsIntent.Builder().setShowTitle(true).setDefaultColorSchemeParams(bar)
+            .setColorScheme(if (dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT).build().launchUrl(context, uri)
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No browser is installed on this phone.", Toast.LENGTH_LONG).show()
     }

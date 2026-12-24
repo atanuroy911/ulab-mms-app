@@ -16,6 +16,9 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
 data class Person(val role: Role, val name: String, val studentId: String?)
+/** Dark like the website, light, or as the phone is set. */
+enum class Look { DARK, LIGHT, PHONE }
+
 data class Tokens(val access: String, val refresh: String)
 
 /** Who is signed in on this phone, and their tokens - encrypted with a key that never leaves the phone. */
@@ -31,6 +34,13 @@ class SessionStore(context: Context) {
     init {
         // Restored without its key (or damaged): sign in again.
         if (_person.value != null && tokens == null) clear()
+    }
+
+    private val _look = MutableStateFlow(Look.entries.find { it.name == prefs.getString("look", null) } ?: Look.DARK)
+    val look: StateFlow<Look> = _look
+    fun setLook(look: Look) {
+        prefs.edit { putString("look", look.name) }
+        _look.value = look
     }
 
     /** The website. Only debug builds can point elsewhere. */

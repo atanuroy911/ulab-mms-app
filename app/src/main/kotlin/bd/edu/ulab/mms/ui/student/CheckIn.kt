@@ -1,5 +1,7 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.LocalTabsHeight
+import androidx.compose.foundation.background
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -35,7 +37,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
-import androidx.compose.material3.Button
+import bd.edu.ulab.mms.ui.Button
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
@@ -150,11 +152,13 @@ fun CheckInPage(onDone: () -> Unit) = Page("Check in", null) { m ->
         Scan.Looking -> if (camera) {
             Box(m.fillMaxSize()) {
                 Scanner(::found)
-                Box(Modifier.align(Alignment.Center).size(260.dp).border(3.dp, Color.White, RoundedCornerShape(24.dp)))
-                Text(
-                    "Point at the attendance code on the screen", Modifier.align(Alignment.BottomCenter).padding(24.dp).clip(RoundedCornerShape(12.dp)),
-                    color = Color.White, style = MaterialTheme.typography.titleMedium, textAlign = TextAlign.Center,
-                )
+                Column(Modifier.fillMaxSize().padding(bottom = LocalTabsHeight.current), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                    Box(Modifier.size(260.dp).border(3.dp, Color.White, RoundedCornerShape(24.dp)))
+                    Text(
+                        "Point at the attendance code on the screen", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                        color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
+                    )
+                }
             }
         } else Middle(m) {
             Text("Scan the code to check in", style = MaterialTheme.typography.titleLarge, textAlign = TextAlign.Center)
@@ -179,7 +183,7 @@ fun CheckInPage(onDone: () -> Unit) = Page("Check in", null) { m ->
 
 @Composable
 private fun Middle(modifier: Modifier, content: @Composable ColumnScope.() -> Unit) =
-    Column(modifier.fillMaxSize().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally, content)
+    Column(modifier.fillMaxSize().padding(bottom = LocalTabsHeight.current).padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally, content)
 
 /** The camera, reading QR codes on the phone itself. */
 @Composable

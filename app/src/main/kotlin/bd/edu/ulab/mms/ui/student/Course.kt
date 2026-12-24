@@ -1,12 +1,12 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.Link
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -81,7 +81,7 @@ fun MyCoursePage(id: String, back: () -> Unit) {
                                 },
                             )
                         }
-                        if (c.classDays.size > SHOWN_DAYS) TextButton(onClick = { allDays = !allDays }) { Text(if (allDays) "Show fewer" else "Show all ${c.classDays.size}") }
+                        if (c.classDays.size > SHOWN_DAYS) Link(if (allDays) "Show fewer" else "Show all ${c.classDays.size}") { allDays = !allDays }
                     }
                 }
                 c.project?.let { p ->
@@ -102,12 +102,12 @@ fun MyCoursePage(id: String, back: () -> Unit) {
 }
 
 @Composable
-private fun GradeCard(g: MyCourseQuery.Grade?) = Block {
+private fun GradeCard(g: MyCourseQuery.Grade?) = Block(color = if (g != null) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
     if (g == null) return@Block Quiet("Your teacher has not shown grades for this course.")
     val final = g.kind == GradeKind.FINAL
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-        Tag(if (final) "Final grade" else "Estimate so far")
-        g.letter?.let { Text(it, style = MaterialTheme.typography.headlineMedium, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.primary) }
+        Tag(if (final) "Final grade" else "Estimate so far", MaterialTheme.colorScheme.primary, MaterialTheme.colorScheme.onPrimary)
+        g.letter?.let { Text(it, style = MaterialTheme.typography.displaySmall, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onPrimaryContainer) }
     }
     g.total?.let { Text(if (final || g.letter != null) "${number(it)} of 100" else "${number(it)} of the ${number(g.markedWeight)} marked so far", style = MaterialTheme.typography.titleMedium) }
     if (!final) Quiet("It will change as more is marked.${if (g.letter == null) " The letter shows once every part has marks." else ""}")

@@ -18,8 +18,9 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
+import bd.edu.ulab.mms.ui.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -52,14 +53,18 @@ import bd.edu.ulab.mms.graphql.type.AttendanceStatus
 import bd.edu.ulab.mms.ui.Ask
 import bd.edu.ulab.mms.ui.Block
 import bd.edu.ulab.mms.ui.CardList
+import bd.edu.ulab.mms.ui.Figures
+import bd.edu.ulab.mms.ui.Initials
 import bd.edu.ulab.mms.ui.LoadedPage
 import bd.edu.ulab.mms.ui.Notice
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Quiet
 import bd.edu.ulab.mms.ui.day
+import bd.edu.ulab.mms.ui.good
 import bd.edu.ulab.mms.ui.rememberAct
 import bd.edu.ulab.mms.ui.rememberLoaded
 import bd.edu.ulab.mms.ui.time
+import bd.edu.ulab.mms.ui.warn
 import com.google.zxing.BarcodeFormat
 import com.google.zxing.EncodeHintType
 import com.google.zxing.qrcode.QRCodeWriter
@@ -149,9 +154,9 @@ fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
                 }
                 item {
                     Block {
-                        Text("${c.present} present · ${c.late} late · ${c.absent} absent", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                        Figures(Triple("${c.present}", "Present", MaterialTheme.colorScheme.good), Triple("${c.late}", "Late", MaterialTheme.colorScheme.warn), Triple("${c.absent}", "Absent", MaterialTheme.colorScheme.error))
                         if (c.open) Quiet("This class is open: students can still check in.")
-                        OutlinedButton(onClick = { everyone = true }, enabled = !act.busy) { Text("Everyone present") }
+                        OutlinedButton(onClick = { everyone = true }, enabled = !act.busy, modifier = Modifier.fillMaxWidth()) { Text("Everyone present") }
                     }
                 }
                 act.error?.let { item { Notice(it.message.orEmpty()) } }
@@ -159,11 +164,17 @@ fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
                     val r = c.records[i]
                     val s = r.student.studentFields
                     Block {
-                        Text(s.name, fontWeight = FontWeight.Medium)
-                        Quiet(listOfNotNull(s.studentId, if (r.selfCheckIn) r.at?.let { "checked in ${time(it)}" } else null, r.note).joinToString(" · "))
+                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Initials(s.name)
+                            Column {
+                                Text(s.name, fontWeight = FontWeight.Medium)
+                                Quiet(listOfNotNull(s.studentId, if (r.selfCheckIn) r.at?.let { "checked in ${time(it)}" } else null, r.note).joinToString(" · "))
+                            }
+                        }
                         androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             STATUSES.forEach { (status, label) ->
-                                FilterChip(selected = r.status == status, enabled = !act.busy, label = { Text(label, textAlign = TextAlign.Center) }, onClick = {
+                                val on = when (status) { AttendanceStatus.PRESENT -> MaterialTheme.colorScheme.good; AttendanceStatus.LATE -> MaterialTheme.colorScheme.warn; else -> MaterialTheme.colorScheme.error }
+                                FilterChip(selected = r.status == status, modifier = Modifier.weight(1f), enabled = !act.busy, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = on.copy(alpha = 0.18f), selectedLabelColor = on), label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, onClick = {
                                     if (r.status != status) act.run { loaded.set(listOf(api.change(SetAttendanceMutation(courseId, classId, s.recordId, status)).setAttendance.classRecords)) }
                                 })
                             }
