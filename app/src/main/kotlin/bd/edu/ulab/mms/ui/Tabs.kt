@@ -1,7 +1,10 @@
 package bd.edu.ulab.mms.ui
 
 import androidx.compose.animation.AnimatedVisibility
+import androidx.activity.BackEventCompat
 import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -86,6 +89,8 @@ fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(),
     val said = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val say: (String) -> Unit = { text -> scope.launch { said.currentSnackbarData?.dismiss(); said.showSnackbar(text) } }
+    // Pages of a design with a picture behind them have no colour of their own.
+    val clear = LocalShown.current.backdrop
     Box(Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalBarActions provides actions, LocalSay provides say) {
             NavHost(
@@ -94,6 +99,8 @@ fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(),
                 exitTransition = { fadeOut(tween(140)) },
                 popEnterTransition = { fadeIn(tween(220)) },
                 popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(320, easing = Glide)) { it / 4 } },
+                predictivePopEnterTransition = { edge -> swipedIn(edge, clear) },
+                predictivePopExitTransition = { edge -> swipedOut(edge, clear) },
             ) { pages() }
         }
         SnackbarHost(said, Modifier.align(Alignment.BottomCenter).padding(bottom = below + if (onTab) BAR + 12.dp else 8.dp).imePadding()) { Snackbar(it, shape = corner(14.dp)) }
@@ -119,6 +126,24 @@ private fun NavBackStackEntry.isTab(tabs: List<Tab>) = tabs.any { it.route == de
 
 /** The curve the website moves by (iOS's own). */
 private val Glide = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
+
+private const val SWIPE = 280
+
+/**
+ * Going back with a swipe: the page goes with the finger, off the screen, over the one it came from. (The library's own way shrinks
+ * it to a card that stays there until the end.) Even speed, or the page would not keep up with the finger. [clear] pages fade
+ * past each other, since one shows through the other.
+ */
+private fun swipedOut(edge: Int, clear: Boolean): ExitTransition {
+    val way = if (edge == BackEventCompat.EDGE_RIGHT) -1 else 1
+    val go = slideOutHorizontally(tween(SWIPE, easing = LinearEasing)) { it * way }
+    return if (clear) go + fadeOut(tween(SWIPE / 2, easing = LinearEasing)) else go
+}
+
+private fun swipedIn(edge: Int, clear: Boolean): EnterTransition {
+    val way = if (edge == BackEventCompat.EDGE_RIGHT) 1 else -1
+    return if (clear) fadeIn(tween(SWIPE / 2, SWIPE / 3, LinearEasing)) else slideInHorizontally(tween(SWIPE, easing = LinearEasing)) { it / 4 * way }
+}
 
 @Composable
 private fun TabButton(t: Tab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
