@@ -1,0 +1,124 @@
+package bd.edu.ulab.mms.data
+
+import android.content.Context
+import android.security.keystore.KeyGenParameterSpec
+import android.security.keystore.KeyProperties
+import android.util.Base64
+import androidx.core.content.edit
+import bd.edu.ulab.mms.BuildConfig
+import bd.edu.ulab.mms.graphql.type.Role
+import java.security.KeyStore
+import javax.crypto.Cipher
+import javax.crypto.KeyGenerator
+import javax.crypto.SecretKey
+import javax.crypto.spec.GCMParameterSpec
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+
+data class Person(val role: Role, val name: String, val studentId: String?)
+data class Tokens(val access: String, val refresh: String)
+
+/** Who is signed in on this phone, and their tokens - encrypted with a key that never leaves the phone. */
+class SessionStore(context: Context) {
+    private val prefs = context.getSharedPreferences("session", Context.MODE_PRIVATE)
+    private val _person = MutableStateFlow(readPerson())
+    val person: StateFlow<Person?> = _person
+
+    @Volatile
+    var tokens: Tokens? = if (_person.value == null) null else readTokens()
+        private set
+
+    init {
+        // Restored without its key (or damaged): sign in again.
+        if (_person.value != null && tokens == null) clear()
+    }
+
+    /** The website. Only debug builds can point elsewhere. */
+    var server: String
+        get() = (if (BuildConfig.DEBUG) prefs.getString("server", null) else null) ?: BuildConfig.SERVER
+        set(value) = prefs.edit { putString("server", value.trim().trimEnd('/')) }
+
+    /** The newest notification already shown outside the app. */
+    var lastNotified: String?
+        get() = prefs.getString("lastNotified", null)
+        set(value) = prefs.edit { putString("lastNotified", value) }
+
+    /** The new version the person has already been told about. */
+    var toldVersion: String?
+        get() = prefs.getString("toldVersion", null)
+        set(value) = prefs.edit { putString("toldVersion", value) }
+
+    fun signedIn(person: Person, tokens: Tokens) {
+        save(tokens)
+        prefs.edit {
+            putString("role", person.role.rawValue)
+            putString("name", person.name)
+            putString("studentId", person.studentId)
+        }
+        _person.value = person
+    }
+
+    fun save(tokens: Tokens) {
+        prefs.edit(commit = true) { putString("tokens", encrypt("${tokens.access}\n${tokens.refresh}")) }
+        this.tokens = tokens
+    }
+
+    fun clear() {
+        tokens = null
+        prefs.edit { listOf("tokens", "role", "name", "studentId", "lastNotified").forEach(::remove) }
+        _person.value = null
+    }
+
+    // The half-finished sign-in: the browser may outlive the app.
+    fun startSignIn(p: Pkce) = prefs.edit(commit = true) { putString("verifier", encrypt(p.verifier)); putString("state", p.state) }
+
+    /** The secret of the sign-in with this state; it can be taken once. */
+    fun takeVerifier(state: String?): String? {
+        val verifier = prefs.getString("verifier", null)
+        val ours = prefs.getString("state", null)
+        if (state == null || state != ours || verifier == null) return null
+        prefs.edit { remove("verifier"); remove("state") }
+        return decrypt(verifier)
+    }
+
+    private fun readPerson(): Person? {
+        val role = prefs.getString("role", null)?.let(Role::safeValueOf) ?: return null
+        return Person(role, prefs.getString("name", "").orEmpty(), prefs.getString("studentId", null))
+    }
+
+    private fun readTokens(): Tokens? {
+        val parts = prefs.getString("tokens", null)?.let(::decrypt)?.split("\n") ?: return null
+        return if (parts.size == 2) Tokens(parts[0], parts[1]) else null
+    }
+
+    private fun key(): SecretKey {
+        val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
+        (store.getKey(KEY, null) as? SecretKey)?.let { return it }
+        return KeyGenerator.getInstance(KeyProperties.KEY_ALGORITHM_AES, "AndroidKeyStore").run {
+            init(
+                KeyGenParameterSpec.Builder(KEY, KeyProperties.PURPOSE_ENCRYPT or KeyProperties.PURPOSE_DECRYPT)
+                    .setBlockModes(KeyProperties.BLOCK_MODE_GCM)
+                    .setEncryptionPaddings(KeyProperties.ENCRYPTION_PADDING_NONE)
+                    .setKeySize(256)
+                    .build(),
+            )
+            generateKey()
+        }
+    }
+
+    private fun encrypt(text: String): String {
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.ENCRYPT_MODE, key()) }
+        return Base64.encodeToString(cipher.iv + cipher.doFinal(text.toByteArray()), Base64.NO_WRAP)
+    }
+
+    private fun decrypt(text: String): String? = runCatching {
+        val bytes = Base64.decode(text, Base64.NO_WRAP)
+        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply { init(Cipher.DECRYPT_MODE, key(), GCMParameterSpec(128, bytes, 0, IV)) }
+        String(cipher.doFinal(bytes, IV, bytes.size - IV))
+    }.getOrNull()
+
+    private companion object {
+        const val KEY = "mms_session"
+        const val IV = 12
+    }
+}

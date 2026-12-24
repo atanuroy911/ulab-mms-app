@@ -1,0 +1,18 @@
+query AppInfo { app { name institution attendanceMinPercent minimumBuild latestVersion demo } }
+
+query Me { me { role name studentId phones { ...PhoneFields } } }
+
+mutation SignIn($code: String!, $verifier: String!) {
+  signIn(code: $code, verifier: $verifier) {
+    tokens { accessToken refreshToken }
+    me { role name studentId }
+  }
+}
+
+mutation Refresh($refreshToken: String!) { refresh(refreshToken: $refreshToken) { accessToken refreshToken } }
+
+mutation SignOut { signOut }
+
+mutation SignOutPhone($id: ID!) { signOutPhone(id: $id) { ...PhoneFields } }
+
+fragment PhoneFields on Phone { id device current signedInAt lastUsedAt }

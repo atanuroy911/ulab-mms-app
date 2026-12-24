@@ -1,0 +1,44 @@
+query StudentHome {
+  myCourses { id code name section term type teacher withdrawn past attendance { classes attended percent } }
+  myCapstone { groupId session running title }
+  myQuickExams { ...QuickExamFields }
+  myNotifications(limit: 1) { unread }
+}
+
+query MyCourse($id: ID!) {
+  myCourse(id: $id) {
+    id code name section term type teacher withdrawn
+    attendance { classes attended percent }
+    classDays { day status }
+    grade { kind total letter markedWeight parts { name weight earned } }
+    exams { id name category outOf weight weightShared mark coMarks withheld classAverage classHighest classLowest }
+    project { formingOpen groupNumber title members { studentId name } }
+  }
+}
+
+query MyCapstone { myCapstone { ...MyCapstoneFields } }
+
+mutation SaveJournal($groupId: ID!, $week: Int!, $answers: JournalAnswersInput!, $link: String!) {
+  saveJournal(groupId: $groupId, week: $week, answers: $answers, link: $link) { groupId }
+}
+
+query MyNotifications { myNotifications(limit: 50) { unread items { ...NotificationFields } } }
+
+mutation MarkNotificationsRead { markNotificationsRead { unread } }
+
+query CheckInInfo($courseId: ID!) { checkInInfo(courseId: $courseId) { code name open late needsQrToken needsLocation } }
+
+mutation CheckIn($courseId: ID!, $token: String, $location: LocationInput) {
+  checkIn(courseId: $courseId, token: $token, location: $location) { already late at message }
+}
+
+fragment QuickExamFields on MyQuickExam { id title course questions minutes opensAt closesAt state score outOf pending path }
+
+fragment NotificationFields on Notification { id title body path read at }
+
+fragment MyCapstoneFields on MyCapstone {
+  groupId session running track groupNumber title supervisor
+  members { studentId name }
+  result { kind score outOf letter }
+  journal { week due opens state canWrite submittedAt daysLate answers { worked finished problems next } link satisfied comment }
+}

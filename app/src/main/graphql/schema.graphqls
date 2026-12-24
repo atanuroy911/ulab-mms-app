@@ -1,0 +1,586 @@
+"""A moment, ISO 8601 in UTC."""
+scalar DateTime
+
+"""A calendar day, YYYY-MM-DD."""
+scalar Day
+
+type Query {
+  """No sign-in needed."""
+  app: AppInfo!
+  me: Me!
+
+  """Student: every course they are enrolled in, newest first."""
+  myCourses: [MyCourse!]!
+  myCourse(id: ID!): MyCourse
+  myCapstone: [MyCapstone!]!
+  myQuickExams: [MyQuickExam!]!
+  myNotifications(limit: Int = 30): MyNotifications!
+
+  """Student: what checking in to a class will ask for."""
+  checkInInfo(courseId: ID!): CheckInInfo!
+
+  """Teacher: their own courses, newest first."""
+  courses(archived: Boolean = false): [Course!]!
+  course(id: ID!): Course
+
+  """Teacher: what still needs doing, as on My Courses."""
+  attention: [AttentionItem!]!
+
+  """Teacher: the groups they supervise or evaluate."""
+  capstoneGroups: [CapstoneGroup!]!
+  capstoneGroup(id: ID!): CapstoneGroup
+}
+
+type Mutation {
+  """The code /app-signin gave, for tokens. Works once."""
+  signIn(code: String!, verifier: String!): SignIn!
+
+  """A refresh token for a new pair; the old one stops working."""
+  refresh(refreshToken: String!): Tokens!
+  signOut: Boolean!
+
+  """Sign out another phone of yours."""
+  signOutPhone(id: ID!): [Phone!]!
+
+  """
+  Student: mark yourself present. token: from the QR on the screen (its t=).
+  """
+  checkIn(courseId: ID!, token: String, location: LocationInput): CheckIn!
+
+  """Student: without ids, all of them."""
+  markNotificationsRead(ids: [ID!]): MyNotifications!
+  saveJournal(groupId: ID!, week: Int!, answers: JournalAnswersInput!, link: String!): MyCapstone!
+
+  """Teacher: open a class for check-in. Without a day: today."""
+  startClass(courseId: ID!, day: Day): ClassDay!
+
+  """Teacher: close the open class - whoever hasn't checked in is absent."""
+  closeClass(courseId: ID!): ClassDay!
+  setAttendance(courseId: ID!, classId: ID!, studentRecordId: ID!, status: AttendanceStatus!): ClassDay!
+
+  """Teacher: the whole class at once, replacing what is there."""
+  setAttendanceForAll(courseId: ID!, classId: ID!, status: AttendanceStatus!): ClassDay!
+  saveMarks(courseId: ID!, examId: ID!, marks: [MarkInput!]!): SavedMarks!
+}
+
+type AppInfo {
+  name: String!
+  institution: String!
+
+  """Attendance below this many percent is flagged."""
+  attendanceMinPercent: Int!
+
+  """The oldest app build this server still works with."""
+  minimumBuild: Int!
+
+  """The newest released app, like 1.2; null when that isn't known."""
+  latestVersion: String
+
+  """Sample data only."""
+  demo: Boolean!
+}
+
+enum Role {
+  STUDENT
+  TEACHER
+}
+
+type Me {
+  role: Role!
+  name: String!
+
+  """A student's university ID."""
+  studentId: String
+  phones: [Phone!]!
+}
+
+type Phone {
+  id: ID!
+  device: String!
+
+  """The one asking."""
+  current: Boolean!
+  signedInAt: DateTime!
+  lastUsedAt: DateTime!
+}
+
+type Tokens {
+  accessToken: String!
+  refreshToken: String!
+  expiresInSeconds: Int!
+}
+
+type SignIn {
+  tokens: Tokens!
+  me: Me!
+}
+
+enum AttendanceStatus {
+  PRESENT
+  LATE
+  ABSENT
+}
+
+enum CourseType {
+  THEORY
+  LAB
+}
+
+type MyCourse {
+  id: ID!
+  code: String!
+  name: String!
+  section: String
+  term: String!
+  type: CourseType!
+  teacher: String
+  withdrawn: Boolean!
+
+  """Not one of this semester's."""
+  past: Boolean!
+  attendance: Attendance!
+  classDays: [MyClassDay!]!
+
+  """Null while the teacher keeps grades hidden."""
+  grade: MyGrade
+  exams: [MyExam!]!
+  project: MyProject
+}
+
+type Attendance {
+  classes: Int!
+
+  """Present or late."""
+  attended: Int!
+  percent: Float
+}
+
+type MyClassDay {
+  day: Day!
+
+  """Null: the class is still open, or nothing was recorded."""
+  status: AttendanceStatus
+}
+
+type MyGrade {
+  """
+  FINAL once the teacher says so; until then an estimate from the marks so far.
+  """
+  kind: GradeKind!
+
+  """Out of 100. Null for W and I."""
+  total: Float
+
+  """Null for an estimate until every part has something marked."""
+  letter: String
+
+  """How much of the 100 has been marked."""
+  markedWeight: Float!
+  parts: [MyGradePart!]!
+}
+
+enum GradeKind {
+  ESTIMATE
+  FINAL
+}
+
+type MyGradePart {
+  name: String!
+  weight: Float!
+
+  """Points towards the 100, null while nothing is marked."""
+  earned: Float
+}
+
+type MyExam {
+  id: ID!
+  name: String!
+  category: String!
+  outOf: Float!
+
+  """
+  Of the 100. For quizzes, assignments and project parts: of all of them together.
+  """
+  weight: Float!
+
+  """The weight is shared with others of its category."""
+  weightShared: Boolean!
+  mark: Float
+  coMarks: [Float!]
+
+  """Sat, but the teacher hasn't shown its marks yet."""
+  withheld: Boolean!
+
+  """Of the whole class; null before anything is marked."""
+  classAverage: Float
+  classHighest: Float
+  classLowest: Float
+}
+
+type MyProject {
+  formingOpen: Boolean!
+  groupNumber: Int
+  title: String
+  members: [Person!]!
+}
+
+type Person {
+  studentId: String!
+  name: String!
+}
+
+type MyCapstone {
+  groupId: ID!
+  session: String!
+  running: Boolean!
+  track: String!
+  groupNumber: Int!
+  title: String!
+  supervisor: String
+  members: [Person!]!
+
+  """Null until the coordinator shows grades."""
+  result: MyCapstoneResult
+  journal: [JournalWeek!]!
+}
+
+type MyCapstoneResult {
+  kind: GradeKind!
+  score: Float!
+
+  """For an estimate: the marks it is out of so far."""
+  outOf: Float!
+  letter: String
+}
+
+type JournalWeek {
+  week: Int!
+  due: Day
+  opens: Day
+  state: JournalState!
+
+  """Can be written or changed now."""
+  canWrite: Boolean!
+  submittedAt: DateTime
+  daysLate: Int!
+  answers: JournalAnswers
+  link: String
+  satisfied: Boolean
+  comment: String
+}
+
+enum JournalState {
+  UPCOMING
+  OPEN
+  LATE
+  MISSED
+  SUBMITTED
+  REVIEWED
+}
+
+type JournalAnswers {
+  worked: String!
+  finished: String!
+  problems: String!
+  next: String!
+}
+
+input JournalAnswersInput {
+  worked: String!
+  finished: String = ""
+  problems: String = ""
+  next: String = ""
+}
+
+type MyQuickExam {
+  id: ID!
+  title: String!
+  course: String!
+  questions: Int!
+  minutes: Int!
+  opensAt: DateTime
+  closesAt: DateTime
+  state: QuickExamState!
+  score: Float
+  outOf: Float
+
+  """Answers still to be marked by the teacher."""
+  pending: Int!
+
+  """Taken in the browser."""
+  path: String!
+}
+
+enum QuickExamState {
+  UPCOMING
+  OPEN
+  IN_PROGRESS
+  SUBMITTED
+  CANCELLED
+  CLOSED
+}
+
+type MyNotifications {
+  unread: Int!
+  items: [Notification!]!
+}
+
+type Notification {
+  id: ID!
+  kind: String!
+  title: String!
+  body: String!
+
+  """Where on the site it leads."""
+  path: String
+  read: Boolean!
+  at: DateTime!
+}
+
+type CheckInInfo {
+  courseId: ID!
+  code: String!
+  name: String!
+
+  """A class is taking check-ins."""
+  open: Boolean!
+
+  """Checking in now counts as late."""
+  late: Boolean!
+  needsQrToken: Boolean!
+  needsLocation: Boolean!
+}
+
+input LocationInput {
+  lat: Float!
+  lng: Float!
+
+  """In metres."""
+  accuracy: Float!
+}
+
+type CheckIn {
+  """Checked in before; the first time stands."""
+  already: Boolean!
+  late: Boolean!
+  at: DateTime
+  message: String!
+}
+
+type Course {
+  id: ID!
+  code: String!
+  name: String!
+  section: String
+  term: String!
+  type: CourseType!
+  finished: Boolean!
+  archived: Boolean!
+
+  """Withdrawn students left out."""
+  studentCount: Int!
+  classTime: String
+
+  """The class taking check-ins now."""
+  openClass: ClassDay
+
+  """
+  What the students' phones scan; the live one changes every few seconds.
+  """
+  checkInCode: CheckInCode!
+  exams: [Exam!]!
+  exam(id: ID!): Exam
+  students: [CourseStudent!]!
+  student(recordId: ID!): CourseStudent
+  summary: GradeSummary!
+
+  """Newest first."""
+  classes: [ClassDay!]!
+  class(id: ID!): ClassDay
+}
+
+type CheckInCode {
+  """Null when a live code is on and no class is open."""
+  url: String
+  live: Boolean!
+
+  """A live code: how long until the next one."""
+  msLeft: Int
+  open: Boolean!
+}
+
+type Exam {
+  id: ID!
+  name: String!
+  category: String!
+  outOf: Float!
+
+  """
+  Of the 100. For quizzes, assignments and project parts: of all of them together.
+  """
+  weight: Float!
+
+  """The weight is shared with others of its category."""
+  weightShared: Boolean!
+
+  """Split over this many COs; 0 = one plain mark."""
+  cos: Int!
+  markedCount: Int!
+  average: Float
+
+  """Null: marks can be entered in the app. Otherwise why not."""
+  onlyOnWebsite: String
+
+  """Every student of the course, marked or not."""
+  marks: [StudentMark!]!
+}
+
+type StudentMark {
+  student: StudentRef!
+  mark: Float
+  coMarks: [Float!]
+  nonCoMark: Float
+}
+
+type StudentRef {
+  """The student's record in this course - not their university ID."""
+  recordId: ID!
+  studentId: String!
+  name: String!
+  withdrawn: Boolean!
+}
+
+type CourseStudent {
+  student: StudentRef!
+  incomplete: Boolean!
+  probation: Boolean!
+
+  """Out of 100, from the marks so far."""
+  total: Float!
+
+  """How much of the 100 has been marked."""
+  markedWeight: Float!
+
+  """
+  W and I included. Null until every part of the grade has something marked.
+  """
+  grade: String
+  marks: [ExamMark!]!
+  attendance: Attendance!
+}
+
+type ExamMark {
+  examId: ID!
+  name: String!
+  outOf: Float!
+  mark: Float
+}
+
+type GradeSummary {
+  """Students who have a letter grade."""
+  graded: Int!
+
+  """Of the totals so far."""
+  average: Float
+  distribution: [GradeCount!]!
+}
+
+type GradeCount {
+  grade: String!
+  students: Int!
+}
+
+type ClassDay {
+  id: ID!
+  courseId: ID!
+  day: Day!
+  open: Boolean!
+  present: Int!
+  late: Int!
+  absent: Int!
+
+  """Every student of the course."""
+  records: [ClassRecord!]!
+}
+
+type ClassRecord {
+  student: StudentRef!
+  status: AttendanceStatus
+  at: DateTime
+
+  """Checked in from their own phone."""
+  selfCheckIn: Boolean!
+
+  """What the location check noticed, if anything."""
+  note: String
+}
+
+input MarkInput {
+  studentRecordId: ID!
+
+  """Left out with coMarks: their total."""
+  mark: Float
+  coMarks: [Float!]
+  nonCoMark: Float
+}
+
+type SavedMarks {
+  saved: Int!
+  refused: [RefusedMark!]!
+  exam: Exam!
+}
+
+type RefusedMark {
+  studentRecordId: ID!
+  reason: String!
+}
+
+type AttentionItem {
+  id: ID!
+  kind: String!
+  where: String!
+  text: String!
+  action: String!
+  courseId: ID
+
+  """The page on the site."""
+  path: String!
+}
+
+type CapstoneGroup {
+  id: ID!
+  session: String!
+  running: Boolean!
+  track: String!
+  number: Int!
+  title: String!
+  role: CapstoneRole!
+  supervisor: String
+  members: [CapstoneMember!]!
+
+  """Journal entries waiting for the supervisor."""
+  toReview: Int!
+  marksDue: [CapstoneMarksDue!]!
+  path: String!
+}
+
+enum CapstoneRole {
+  SUPERVISOR
+  EVALUATOR
+}
+
+type CapstoneMember {
+  studentId: String!
+  name: String!
+  journalSubmitted: Int!
+
+  """As in the app: other graders' marks stay hidden until your own are in."""
+  score: Float
+  letter: String
+}
+
+type CapstoneMarksDue {
+  part: String!
+  done: Int!
+  of: Int!
+}

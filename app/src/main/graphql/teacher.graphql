@@ -1,0 +1,82 @@
+query Courses { courses { id code name section term type finished studentCount classTime openClass { id present late } } }
+
+query Attention { attention { id kind where text action courseId path } }
+
+query CourseClasses($id: ID!) {
+  course(id: $id) {
+    id code name section term studentCount archived
+    openClass { ...ClassSummary }
+    classes { ...ClassSummary }
+  }
+}
+
+query CourseStudents($id: ID!) {
+  course(id: $id) {
+    id
+    summary { graded average distribution { grade students } }
+    students {
+      student { ...StudentFields }
+      incomplete probation total markedWeight grade
+      marks { examId name outOf mark }
+      attendance { classes attended percent }
+    }
+  }
+}
+
+query CourseExams($id: ID!) {
+  course(id: $id) { id studentCount exams { id name category outOf weight weightShared cos markedCount average onlyOnWebsite } }
+}
+
+query ExamMarks($courseId: ID!, $examId: ID!) {
+  course(id: $courseId) { id code exam(id: $examId) { ...ExamMarksFields } }
+}
+
+mutation SaveMarks($courseId: ID!, $examId: ID!, $marks: [MarkInput!]!) {
+  saveMarks(courseId: $courseId, examId: $examId, marks: $marks) {
+    saved
+    refused { studentRecordId reason }
+    exam { ...ExamMarksFields }
+  }
+}
+
+query ClassDayRecords($courseId: ID!, $classId: ID!) {
+  course(id: $courseId) { id code class(id: $classId) { ...ClassRecords } }
+}
+
+query CheckInCode($courseId: ID!) {
+  course(id: $courseId) { id code name checkInCode { url live msLeft open } openClass { id present late } studentCount }
+}
+
+mutation StartClass($courseId: ID!, $day: Day) { startClass(courseId: $courseId, day: $day) { ...ClassSummary } }
+
+mutation CloseClass($courseId: ID!) { closeClass(courseId: $courseId) { ...ClassSummary } }
+
+mutation SetAttendance($courseId: ID!, $classId: ID!, $studentRecordId: ID!, $status: AttendanceStatus!) {
+  setAttendance(courseId: $courseId, classId: $classId, studentRecordId: $studentRecordId, status: $status) { ...ClassRecords }
+}
+
+mutation SetAttendanceForAll($courseId: ID!, $classId: ID!, $status: AttendanceStatus!) {
+  setAttendanceForAll(courseId: $courseId, classId: $classId, status: $status) { ...ClassRecords }
+}
+
+query CapstoneGroups {
+  capstoneGroups {
+    id session running track number title role supervisor toReview path
+    members { studentId name journalSubmitted score letter }
+    marksDue { part done of }
+  }
+}
+
+fragment StudentFields on StudentRef { recordId studentId name withdrawn }
+
+fragment ClassSummary on ClassDay { id day open present late absent }
+
+fragment ClassRecords on ClassDay {
+  id day open present late absent
+  records { student { ...StudentFields } status at selfCheckIn note }
+}
+
+fragment ExamMarksFields on Exam {
+  id name outOf weight weightShared cos markedCount average onlyOnWebsite
+  marks { student { ...StudentFields } mark coMarks nonCoMark }
+}

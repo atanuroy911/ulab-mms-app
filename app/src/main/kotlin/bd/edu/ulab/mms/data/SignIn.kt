@@ -1,0 +1,61 @@
+package bd.edu.ulab.mms.data
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.net.Uri
+import android.os.Build
+import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.net.toUri
+import bd.edu.ulab.mms.graphql.SignInMutation
+import java.security.MessageDigest
+import java.security.SecureRandom
+import java.util.Base64
+
+/** The app's secret for one sign-in: the browser only ever sees its hash, so a caught code is useless. */
+data class Pkce(val verifier: String, val state: String) {
+    val challenge: String get() = encode(MessageDigest.getInstance("SHA-256").digest(verifier.toByteArray(Charsets.US_ASCII)))
+
+    companion object {
+        private val encoder = Base64.getUrlEncoder().withoutPadding()
+        private fun encode(bytes: ByteArray): String = encoder.encodeToString(bytes)
+        private fun random(bytes: Int) = encode(ByteArray(bytes).also(SecureRandom()::nextBytes))
+        fun create() = Pkce(random(32), random(16))
+    }
+}
+
+/** Opens a page of the website over the app, in the phone's own browser. */
+fun openInBrowser(context: Context, uri: Uri) {
+    try {
+        CustomTabsIntent.Builder().setShowTitle(true).build().launchUrl(context, uri)
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "No browser is installed on this phone.", Toast.LENGTH_LONG).show()
+    }
+}
+
+/** Signing in happens on the website, with the person's own account; the app never sees a password. */
+class SignIn(private val session: SessionStore, private val api: Api) {
+    fun open(context: Context) {
+        val pkce = Pkce.create()
+        session.startSignIn(pkce)
+        val uri = "${session.server}/app-signin".toUri().buildUpon()
+            .appendQueryParameter("challenge", pkce.challenge)
+            .appendQueryParameter("state", pkce.state)
+            .appendQueryParameter("device", "${Build.MANUFACTURER.replaceFirstChar(Char::uppercase)} ${Build.MODEL}")
+            .build()
+        openInBrowser(context, uri)
+    }
+
+    /** ulabmms://signed-in?state=...&code=... - null when all is well, else what to tell the person. */
+    suspend fun finish(back: Uri): String? {
+        val verifier = session.takeVerifier(back.getQueryParameter("state")) ?: return "That sign-in has expired. Please try again."
+        val code = back.getQueryParameter("code") ?: return null // They pressed Cancel.
+        return try {
+            val r = api.anonymous(SignInMutation(code, verifier)).signIn
+            session.signedIn(Person(r.me.role, r.me.name, r.me.studentId), Tokens(r.tokens.accessToken, r.tokens.refreshToken))
+            null
+        } catch (e: ApiException) {
+            e.message
+        }
+    }
+}
