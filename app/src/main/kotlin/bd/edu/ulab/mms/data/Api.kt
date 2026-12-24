@@ -1,6 +1,7 @@
 package bd.edu.ulab.mms.data
 
 import bd.edu.ulab.mms.graphql.RefreshMutation
+import bd.edu.ulab.mms.graphql.SignOutMutation
 import com.apollographql.apollo.ApolloClient
 import com.apollographql.apollo.api.ApolloResponse
 import com.apollographql.apollo.api.Mutation
@@ -8,11 +9,13 @@ import com.apollographql.apollo.api.Operation
 import com.apollographql.apollo.api.Query
 import com.apollographql.apollo.exception.ApolloHttpException
 import com.apollographql.apollo.exception.ApolloNetworkException
+import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import org.json.JSONObject
 
 /** Something the person can read. code and reason are the server's (lib/graphql/context.ts). */
 class ApiException(message: String, val code: String? = null, val reason: String? = null) : Exception(message) {
@@ -63,6 +66,46 @@ class Api(private val session: SessionStore) {
         return answer(second)
     }
 
+    /** Ends a sign-in this phone no longer uses. Offline: tried again the next time the app starts. */
+    suspend fun retire() {
+        var old = session.retired ?: return
+        try {
+            var r = send(SignOutMutation(), old.access)
+            // Signing out answers yes to anybody, so an hour-old token is renewed first to be sure it counts.
+            val renewed = send(RefreshMutation(old.refresh), null)
+            if (r.exception != null || renewed.exception != null) return
+            renewed.data?.refresh?.let {
+                old = Tokens(it.accessToken, it.refreshToken)
+                session.retired = old
+                r = send(SignOutMutation(), old.access)
+                if (r.exception != null) return
+            }
+            session.retired = null
+        } catch (_: ApiException) {
+            // Next time.
+        }
+    }
+
+    /** A file of the website's, made for whoever is signed in, saved under this name. */
+    suspend fun download(path: String, to: File) {
+        val token = session.tokens?.access ?: throw signedOut()
+        var status = fetch("${session.server}$path", to, token)
+        if (status == 401) {
+            refresh(token)
+            status = fetch("${session.server}$path", to, session.tokens?.access ?: throw signedOut())
+        }
+        if (status != 200) throw ApiException("The file could not be downloaded ($status). Try again in a moment.")
+    }
+
+    /** Sends a file; the answer is the server's JSON. */
+    suspend fun upload(path: String, bytes: ByteArray, type: String): JSONObject {
+        val token = session.tokens?.access ?: throw signedOut()
+        val first = send("${session.server}$path", bytes, type, token)
+        if (first != null) return first
+        refresh(token)
+        return send("${session.server}$path", bytes, type, session.tokens?.access ?: throw signedOut()) ?: throw signedOut()
+    }
+
     /** Not cancellable: once the server has replaced the tokens, the new ones must be kept. */
     private suspend fun refresh(used: String) = withContext(NonCancellable) {
         refreshing.withLock {
@@ -90,6 +133,7 @@ class Api(private val session: SessionStore) {
     private fun ApolloResponse<*>.isSignedOut() = errors.orEmpty().any { it.extensions?.get("code") == ApiException.SIGNED_OUT }
 
     private fun <D : Operation.Data> answer(r: ApolloResponse<D>): D {
+        if (r.errors.orEmpty().any { it.extensions?.get("code") == "GRAPHQL_VALIDATION_FAILED" }) throw ApiException("The website doesn't have this yet. It will work once it has been updated.")
         r.errors?.firstOrNull()?.let { throw ApiException(it.message, it.extensions?.get("code") as? String, it.extensions?.get("reason") as? String) }
         r.data?.let { return it }
         throw when (val e = r.exception) {

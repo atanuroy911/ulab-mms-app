@@ -12,11 +12,23 @@ query MyCourse($id: ID!) {
     classDays { day status }
     grade { kind total letter markedWeight parts { name weight earned } }
     exams { id name category outOf weight weightShared mark coMarks withheld classAverage classHighest classLowest }
-    project { formingOpen groupNumber title members { studentId name } }
+    project { ...ProjectFields }
   }
 }
 
 query MyCapstone { myCapstone { ...MyCapstoneFields } }
+
+mutation MyProjectGroup($courseId: ID!, $action: MyProjectAction!, $groupId: ID, $title: String) {
+  myProjectGroup(courseId: $courseId, action: $action, groupId: $groupId, title: $title) { id }
+}
+
+mutation RenameCapstone($groupId: ID!, $title: String!) { renameCapstone(groupId: $groupId, title: $title) { groupId } }
+
+fragment ProjectFields on MyProject {
+  formingOpen groupId groupNumber title maxMembers
+  members { studentId name }
+  groups { id number title full members { studentId name } }
+}
 
 mutation SaveJournal($groupId: ID!, $week: Int!, $answers: JournalAnswersInput!, $link: String!) {
   saveJournal(groupId: $groupId, week: $week, answers: $answers, link: $link) { groupId }
@@ -37,7 +49,7 @@ fragment QuickExamFields on MyQuickExam { id title course questions minutes open
 fragment NotificationFields on Notification { id title body path read at }
 
 fragment MyCapstoneFields on MyCapstone {
-  groupId session running track groupNumber title supervisor
+  groupId session running track groupNumber title supervisor peerReview
   members { studentId name }
   result { kind score outOf letter }
   journal { week due opens state canWrite submittedAt daysLate answers { worked finished problems next } link satisfied comment }

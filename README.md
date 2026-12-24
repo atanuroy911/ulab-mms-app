@@ -10,16 +10,29 @@ One native app (Kotlin, Jetpack Compose) for students and teachers. It talks to 
 
 | Students | Teachers |
 | --- | --- |
-| Home: attendance, open exams, what needs attention | Courses with their figures, and what still needs doing |
-| Courses, marks, class figures, grade as far as the teacher shows it | Every page of a course on the website one tap away: exams, CO-PO, project, quick exams, exports |
-| Check in by scanning the code, also the live one and with the location check | Start and close a class, show the code full screen with a live count |
-| Updates, on the phone too (looked for about every 30 minutes) | Attendance by hand, for one or for everyone |
-| Capstone group, grade, weekly journal | Enter marks, with COs; class totals and grades |
-| Quick exams: what is open; the exam itself runs in the browser | Capstone groups: members, what waits for you; marking is on the website |
+| Home: attendance, open exams, what needs attention | Home: today's classes with one button to start each, and what is waiting |
+| Courses, marks, class figures, grade as far as the teacher shows it | Courses: add, change, finish, archive; exams and weights with a check that they make 100 |
+| Check in by scanning the code, also the live one and with the location check | Attendance: the code full screen with a live count, or by hand for one or everyone |
+| Updates, on the phone too (looked for about every 30 minutes) | Students: paste a class list, status, probation, each student's marks |
+| Project group: make, join, name, leave | Marks with COs, one table of all marks, CO-PO attainment |
+| Capstone group, title, grade, weekly journal | Project groups and rubric scores; quick exam results and marking written answers |
+| Quick exams: take them here, with every kind of question, photos of work, a calculator and a code runner; the result afterwards | Quick exams: write them card by card or paste many at once, settings, publish, results, mark written answers |
+| Capstone peer review | Marks by CO or question by question; CO-PO mapping and CO marks |
+| | Capstone: marks by rubric, read and review journals, reminders |
+| | Course file and marks to open or share, reports to print, import a course, signature, resources, sent mail |
+
+Links in the website's emails open in the app: its pages for courses, quick exams and the capstone. Anything the app has no page
+for opens in the browser.
+
+Still on the website, one tap away and signed in: running the checks on practical answers, the capstone's quick grade and overview,
+passkeys, security and AI assistant settings, and everything for admins and coordinators.
 
 A letter grade shows only once every part of the grade has marks.
 
-It looks like the website: its colours (dark, light or as the phone), its font and its logo, which the app loads from the site.
+It looks like the website: its logo, which the app loads from the site, and the person's own colours, design, background and icon style
+(*Account*, Colours and design). That choice is kept with the account, so it is the same in the app and on the website; dark or light is
+the phone's own. Every page under the main ones says where it is, like *Courses › CSE 2101 · Section 1 › Students*, and each step can be tapped.
+
 The app is only a client: every rule and every figure comes from the server. What it doesn't do itself opens on the website in a
 browser tab over the app, signed in already.
 
@@ -41,14 +54,15 @@ In `ulab-mms`: `npm run demo` (it prints its port). Then `adb reverse tcp:PORT t
 
 1. Raise `versionCode` and `versionName` in `app/build.gradle.kts` and push to `main`.
 2. That's all: `.github/workflows/release.yml` tests, builds and signs it and publishes the release `v<versionName>` with
-   `ulab-mms.apk`. The website's page `/app` always offers the newest one, and the app tells people that it is out.
+   `ulab-mms.apk`. The website's page `/app` always offers the newest one, and the app offers it by itself. After the update
+   everyone signs in once more.
 
 A push that leaves `versionName` alone is only tested. Releases are signed with one key, kept outside this repository and in its
 Actions secrets (`SIGNING_KEY` in base64, `SIGNING_PASSWORD`). **It can't be replaced**: phones only accept an update signed with
 the same key. To sign on your own computer, put `keystore.properties` here (not in git): `storeFile=`, `storePassword=`,
 `keyAlias=ulab-mms`, `keyPassword=`; then `./gradlew :app:assembleRelease`.
 
-The website must be running a version that has `/app-signin` first.
+Publish the website first when its API changed: until it runs that version, new pages in the app say the website doesn't have it yet.
 
 ## How it works
 
@@ -58,8 +72,22 @@ The website must be running a version that has `/app-signin` first.
   `data/Api.kt`; 60 days without use signs the phone out. *Account* lists a person's phones and can sign one out.
 - **API**: queries are in `app/src/main/graphql`, checked against `schema.graphqls` when building. After changing the server's schema:
   `npx tsx scripts/export-graphql-schema.ts ../ulab-mms-app/app/src/main/graphql/schema.graphqls` in `ulab-mms`.
+- **Updates** (`data/Updater.kt`): looked for when the app opens and once a day; downloads the release, checks that it is this app and
+  newer, and hands it to the phone's installer (Android asks people once to allow that). The first start of a new version signs out.
 - **Old versions**: raise `minimumBuild` in the server's `lib/graphql/resolvers.ts` and older builds ask to be updated.
-- Emails, phone numbers and photos are not in the API. Nothing from the server is stored on the phone except the person's name and ID
-  and the logo (`data/Brand.kt`).
-- **Look**: `ui/Theme.kt` has the colours, `ui/Look.kt` the tiles and lists, `ui/Tabs.kt` the floating tabs. The font is Geist
-  (`licenses/Geist-OFL.txt`).
+- **Links** (`AndroidManifest.xml`, `data/Routes.kt`): Android opens them here because the website vouches for the app in
+  `public/.well-known/assetlinks.json` (in `ulab-mms`), which names the release key. Checked by the phone when it installs the app.
+- **Quick exams** (`ui/student/ExamModel.kt`): the server deals the paper, keeps the clock and refuses what is late. The app saves every
+  answer as it is given, keeps what isn't confirmed yet on the phone (`data/ExamAnswers.kt`, gone once saved), and records leaving the
+  exam like the website does. No screenshots and no overlays while a guarded paper is open. Maths is shown with KaTeX's fonts
+  (`licenses/KaTeX-MIT.txt`) in views without scripts; practical answers run in the website's own workers (`assets/exam/runner.html`).
+- Emails, phone numbers and photos are not in the API. Nothing from the server is stored on the phone except the person's name and ID,
+  the logo (`data/Brand.kt`), unsent exam answers and peer review drafts, and files people download (`data/Files.kt`, in the app's cache).
+- **Where you are** (`ui/Crumbs.kt`): the line under the title. Tapping a step leaves through the page's own way out, so one with unsaved
+  work asks first (`careful` in `ui/Parts.kt`).
+- **Look**: `ui/Skins.kt` has the website's designs, accents and backgrounds (`lib/appearance.ts` and the stylesheets in `ulab-mms`),
+  `data/Appearance.kt` keeps the choice in step with the account, `ui/Theme.kt` makes colours and type of it. `ui/Look.kt` has the tiles and
+  lists, `ui/Tabs.kt` the floating tabs, `ui/Forms.kt` the fields and sheets. A new design on the website shows here as Classic until it is
+  added to `Skins.kt`. Fonts: Geist, Geist Mono, Space Grotesk, Orbitron and Oswald, all under the OFL (`licenses/`).
+- **Icon**: the university's crest (`drawable-nodpi/ic_crest.webp`, one colour in `ic_crest_plain.xml`). Android can't change it from the
+  server, so a new crest needs a release.

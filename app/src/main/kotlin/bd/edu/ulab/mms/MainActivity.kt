@@ -1,18 +1,24 @@
 package bd.edu.ulab.mms
 
 import android.content.Intent
+import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
+import bd.edu.ulab.mms.data.LINK_HOSTS
 import bd.edu.ulab.mms.data.NotificationWorker
+import bd.edu.ulab.mms.data.Updater
+import bd.edu.ulab.mms.data.openInBrowser
+import bd.edu.ulab.mms.data.studentRoute
+import bd.edu.ulab.mms.data.teacherRoute
 import bd.edu.ulab.mms.graphql.type.Role
+import bd.edu.ulab.mms.ui.Backdrop
 import bd.edu.ulab.mms.ui.MmsTheme
 import bd.edu.ulab.mms.ui.SignInPage
 import bd.edu.ulab.mms.ui.UpdateGate
@@ -24,27 +30,42 @@ class MainActivity : ComponentActivity() {
     private var signInError by mutableStateOf<String?>(null)
     private var signingIn by mutableStateOf(false)
     private var openAlerts by mutableStateOf(false)
+    private var openUpdate by mutableStateOf(false)
+    /** A page of the website from an email or a message, until it has been opened - after signing in, if need be. */
+    private var link by mutableStateOf<Uri?>(null)
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         if (savedInstanceState == null) handle(intent)
         val app = App.of(this)
         lifecycleScope.launch { app.brand.load() }
+        lifecycleScope.launch { app.api.retire() }
+        app.updater.tidy()
+        Updater.schedule(this)
         setContent {
             MmsTheme {
-                Surface {
+                Backdrop {
                     val person by app.session.person.collectAsStateWithLifecycle()
+                    LaunchedEffect(person?.role) { if (person != null) app.looks.refresh() }
                     LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role == Role.STUDENT) }
-                    UpdateGate {
+                    // No page here for it, or it is for the other kind of account: the website shows it.
+                    val route = link?.let { if (person?.role == Role.TEACHER) teacherRoute(it.pathAndQuery()) else studentRoute(it.pathAndQuery()) }
+                    LaunchedEffect(link, person?.role) { link?.let { if (person != null && route == null) { link = null; openInBrowser(this@MainActivity, it) } } }
+                    UpdateGate(openUpdate, { openUpdate = false }) {
                         when (person?.role) {
-                            Role.STUDENT -> StudentApp(openAlerts) { openAlerts = false }
-                            Role.TEACHER -> TeacherApp()
-                            else -> SignInPage(signInError, signingIn) { signInError = null; app.signIn.open(this) }
+                            Role.STUDENT -> StudentApp(openAlerts, { openAlerts = false }, route) { link = null }
+                            Role.TEACHER -> TeacherApp(route) { link = null }
+                            else -> SignInPage(signInError, signingIn) { signInError = null; app.signIn.open(this@MainActivity) }
                         }
                     }
                 }
             }
         }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        App.of(this).updater.resumed()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -54,6 +75,8 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent) {
         if (intent.getBooleanExtra(NotificationWorker.OPEN_ALERTS, false)) openAlerts = true
+        if (intent.getBooleanExtra(Updater.OPEN_UPDATE, false)) openUpdate = true
+        intent.data?.takeIf { it.scheme in setOf("https", "http") && it.host in LINK_HOSTS }?.let { link = it.buildUpon().scheme("https").build() }
         val back = intent.data?.takeIf { it.scheme == "ulabmms" && it.host == "signed-in" } ?: return
         signingIn = true
         lifecycleScope.launch {
@@ -62,3 +85,5 @@ class MainActivity : ComponentActivity() {
         }
     }
 }
+
+private fun Uri.pathAndQuery() = path.orEmpty() + query?.let { "?$it" }.orEmpty()

@@ -1,6 +1,6 @@
 query AppInfo { app { name institution attendanceMinPercent minimumBuild latestVersion demo } }
 
-query Me { me { role name studentId phones { ...PhoneFields } } }
+query Me { me { role name studentId designation signature journalEmails phones { ...PhoneFields } } }
 
 mutation SignIn($code: String!, $verifier: String!) {
   signIn(code: $code, verifier: $verifier) {
@@ -16,3 +16,14 @@ mutation SignOut { signOut }
 mutation SignOutPhone($id: ID!) { signOutPhone(id: $id) { ...PhoneFields } }
 
 fragment PhoneFields on Phone { id device current signedInAt lastUsedAt }
+
+# What a page's breadcrumbs call the class or group it is about.
+query ClassName($id: ID!) { course(id: $id) { id code section term finished } }
+query MyClassName($id: ID!) { myCourse(id: $id) { id code section term past } }
+query GroupName($id: ID!) { capstoneGroup(id: $id) { id session track number } }
+query MyGroupNames { myCapstone { groupId session track groupNumber } }
+
+# The look: the same on the website and here.
+query MyAppearance { me { appearance { ...AppearanceFields } } }
+mutation SaveAppearance($appearance: AppearanceInput!) { saveAppearance(appearance: $appearance) { ...AppearanceFields } }
+fragment AppearanceFields on Appearance { palette hue design icons wallpaper glass shownDesign designs }

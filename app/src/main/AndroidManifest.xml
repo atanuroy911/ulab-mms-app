@@ -9,6 +9,10 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Students: no other app draws over an exam. -->
+    <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
+    <!-- Installing the app's own new version, which the phone always asks about first. -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
 
     <queries>
         <!-- To find the browser for signing in. -->
@@ -45,6 +49,32 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="ulabmms" android:host="signed-in" />
             </intent-filter>
+            <!-- Links in the website's emails. The website vouches for the app: public/.well-known/assetlinks.json in ulab-mms.
+                 Only pages the app has; the dashboards are left out, because signing in on the website ends there. -->
+            <intent-filter android:autoVerify="true">
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="mms.ulab.edu.bd" />
+                <data android:host="ulab-mms.netlify.app" />
+                <data android:pathPrefix="/course/" />
+                <data android:path="/capstone" />
+                <data android:pathPrefix="/capstone/groups/" />
+                <data android:pathPrefix="/student/dashboard/courses" />
+                <data android:pathPrefix="/student/dashboard/quick-exams" />
+                <data android:path="/student/dashboard/capstone" />
+            </intent-filter>
         </activity>
+
+        <!-- Lends a downloaded file to the app that opens it (a spreadsheet, or the installer). -->
+        <provider
+            android:name="androidx.core.content.FileProvider"
+            android:authorities="${applicationId}.files"
+            android:exported="false"
+            android:grantUriPermissions="true">
+            <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/shared_files" />
+        </provider>
     </application>
 </manifest>

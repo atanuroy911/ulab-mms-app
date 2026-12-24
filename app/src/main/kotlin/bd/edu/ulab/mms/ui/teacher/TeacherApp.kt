@@ -1,104 +1,175 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import kotlinx.coroutines.withContext
+import kotlinx.coroutines.Dispatchers
+import bd.edu.ulab.mms.data.ApiException
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.MenuBook
-import androidx.compose.material.icons.automirrored.outlined.MenuBook
-import androidx.compose.material.icons.filled.GridView
-import androidx.compose.material.icons.filled.School
-import androidx.compose.material.icons.filled.TaskAlt
-import androidx.compose.material.icons.outlined.Add
-import androidx.compose.material.icons.outlined.Archive
-import androidx.compose.material.icons.outlined.BarChart
-import androidx.compose.material.icons.outlined.Checklist
-import androidx.compose.material.icons.outlined.Draw
-import androidx.compose.material.icons.outlined.Folder
-import androidx.compose.material.icons.outlined.GridView
-import androidx.compose.material.icons.outlined.Groups
-import androidx.compose.material.icons.outlined.Mail
-import androidx.compose.material.icons.outlined.Person
-import androidx.compose.material.icons.outlined.School
-import androidx.compose.material.icons.outlined.Settings
-import androidx.compose.material.icons.outlined.TaskAlt
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.automirrored.outlined.*
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.material.icons.automirrored.filled.MenuBook
+import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.School
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.navigation.compose.composable
+import androidx.navigation.NavBackStackEntry
 import androidx.navigation.compose.rememberNavController
-import bd.edu.ulab.mms.App
-import bd.edu.ulab.mms.ui.AccountButton
-import bd.edu.ulab.mms.ui.CardList
-import bd.edu.ulab.mms.ui.Heading
-import bd.edu.ulab.mms.ui.Item
-import bd.edu.ulab.mms.ui.Items
-import bd.edu.ulab.mms.ui.MePage
-import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Tab
-import bd.edu.ulab.mms.ui.TabbedApp
-import bd.edu.ulab.mms.ui.rememberWeb
-import bd.edu.ulab.mms.ui.tab
-import bd.edu.ulab.mms.ui.toTab
+import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.data.*
+import bd.edu.ulab.mms.graphql.*
+import bd.edu.ulab.mms.graphql.fragment.*
+import bd.edu.ulab.mms.graphql.type.*
+import bd.edu.ulab.mms.ui.*
+import bd.edu.ulab.mms.ui.Button
+import bd.edu.ulab.mms.ui.OutlinedButton
+import com.apollographql.apollo.api.Optional
 
+/**
+ * Four places: today, your courses, your capstone groups, and the rest. Everything about a course is one
+ * list on its page, and every page under it does one thing.
+ */
 @Composable
-fun TeacherApp() {
+fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
     val nav = rememberNavController()
     val person by App.of(LocalContext.current).session.person.collectAsStateWithLifecycle()
-    var todo by rememberSaveable { mutableIntStateOf(0) }
+    var waiting by rememberSaveable { mutableIntStateOf(0) }
+    val api = App.of(LocalContext.current).api
+    val crumbs = remember(nav) { Crumbs(nav, api, setOf("home", "courses", "capstone", "more"), ::placeName) }
+    val back = crumbs::leave
+    val open: (String) -> Unit = { to -> if (to in listOf("home", "courses", "capstone", "more")) nav.toTab(to) else nav.navigate(to) { launchSingleTop = true } }
     TabbedApp(
         listOf(
+            Tab("home", "Home", Icons.Outlined.Home, Icons.Filled.Home, waiting),
             Tab("courses", "Courses", Icons.AutoMirrored.Outlined.MenuBook, Icons.AutoMirrored.Filled.MenuBook),
-            Tab("todo", "To do", Icons.Outlined.TaskAlt, Icons.Filled.TaskAlt, todo),
             Tab("capstone", "Capstone", Icons.Outlined.School, Icons.Filled.School),
             Tab("more", "More", Icons.Outlined.GridView, Icons.Filled.GridView),
         ),
         nav,
-        actions = { AccountButton(person?.name.orEmpty()) { nav.navigate("me") { launchSingleTop = true } } },
+        actions = { AccountButton(person?.name.orEmpty()) { open("me") } },
     ) {
-        tab("courses") { CoursesPage(onTodo = { todo = it }, toTodo = { nav.toTab("todo") }, open = nav::navigate) }
-        tab("todo") { TodoPage(onTodo = { todo = it }, open = nav::navigate) }
-        tab("capstone") { CapstoneGroupsPage() }
-        tab("more") { MorePage { nav.navigate("me") } }
-        composable("me") { Page("Account", nav::popBackStack) { MePage(it) } }
-        composable("course/{id}") { e ->
-            CoursePage(e.arguments?.getString("id").orEmpty(), nav::popBackStack, nav::navigate)
-        }
-        composable("course/{id}/code") { CodePage(it.arguments?.getString("id").orEmpty(), nav::popBackStack) }
-        composable("course/{id}/class/{classId}") { ClassPage(it.arguments?.getString("id").orEmpty(), it.arguments?.getString("classId").orEmpty(), nav::popBackStack) }
-        composable("course/{id}/exam/{examId}") { MarksPage(it.arguments?.getString("id").orEmpty(), it.arguments?.getString("examId").orEmpty(), nav::popBackStack) }
+        // Every page about a class says which one, and through which page it was reached; the same for a capstone group.
+        fun course(path: String, page: String? = "", to: String? = null, show: @Composable (NavBackStackEntry) -> Unit) =
+            under(crumbs, "course/{id}$path", { "course/" + it.arg("id") }, { inCourse(crumbs, it!!, page, to) }, show)
+        /** Under one quick exam: its title is a step too. */
+        fun exam(path: String, show: @Composable (NavBackStackEntry) -> Unit) = under(crumbs, "course/{id}$path", { "course/" + it.arg("id") + "/quick/" + it.arg("quickId") }, {
+            val place = it!!.substringBefore("/quick/")
+            inCourse(crumbs, place, "Quick exams", "quick") + listOfNotNull(crumbs.of(it)?.let { t -> Crumb(t, it) })
+        }, show)
+        fun group(path: String, show: @Composable (NavBackStackEntry) -> Unit) =
+            under(crumbs, "group/{id}$path", { "group/" + it.arg("id") }, { listOf(Crumb("Capstone", "capstone"), Crumb(crumbs.of(it!!) ?: "Group", it.takeIf { path.isNotEmpty() }, strong = true)) }, show)
+
+        tab("home") { TeacherHome({ waiting = it }, open) }
+        tab("courses") { CoursesPage(open) }
+        tab("capstone") { CapstoneGroupsPage(open) }
+        tab("more") { MorePage(open) }
+        under(crumbs, "me", way = { emptyList() }) { Page("Account", back) { m -> MePage(m) { open("look") } } }
+        under(crumbs, "look", way = { listOf(Crumb("Account", "me")) }) { AppearancePage(back) }
+        under(crumbs, "add", way = { listOf(Crumb("Courses", "courses")) }) { AddCoursePage(back) { id -> back(); open("course/$id") } }
+        under(crumbs, "archived", way = { listOf(Crumb("More", "more")) }) { ArchivedPage(back, open) }
+        under(crumbs, "mail", way = { listOf(Crumb("More", "more")) }) { SentMailPage(back) }
+        under(crumbs, "resources", way = { listOf(Crumb("More", "more")) }) { ResourcesPage(null, back, open) }
+        under(crumbs, "resources/{folder}", way = { listOf(Crumb("More", "more"), Crumb("Resources", "resources")) }) { ResourcesPage(it.arg("folder"), back, open) }
+
+        course("", null) { CoursePage(it.arg("id"), back, open) }
+        course("/classes") { ClassesPage(it.arg("id"), back, open) }
+        course("/code", "Attendance", "classes") { CodePage(it.arg("id"), back) }
+        course("/class/{classId}", "Attendance", "classes") { ClassPage(it.arg("id"), it.arg("classId"), back) }
+        course("/students") { StudentsPage(it.arg("id"), back, open) }
+        course("/students/add", "Students", "students") { AddStudentsPage(it.arg("id"), back) }
+        course("/student/{recordId}", "Students", "students") { StudentPage(it.arg("id"), it.arg("recordId"), back) }
+        course("/marks") { ExamsPage(it.arg("id"), back, open) }
+        course("/exam/{examId}", "Enter marks", "marks") { MarksPage(it.arg("id"), it.arg("examId"), back) }
+        course("/table") { TablePage(it.arg("id"), back, open) }
+        course("/plan") { PlanPage(it.arg("id"), back) }
+        course("/copo") { CoPoScreen(it.arg("id"), back, open) }
+        course("/copo/setup", "CO-PO", "copo") { CoPoSetupPage(it.arg("id"), back) }
+        course("/project") { ProjectPage(it.arg("id"), back, open) }
+        course("/project/{groupId}/{examId}", "Project", "project") { ScorePage(it.arg("id"), it.arg("groupId"), it.arg("examId"), back) }
+        course("/quick") { QuickExamsPage(it.arg("id"), back, open) }
+        course("/quick/{quickId}", "Quick exams", "quick") { QuickExamScreen(it.arg("id"), it.arg("quickId"), back, open) }
+        exam("/quick/{quickId}/{recordId}") { PaperPage(it.arg("id"), it.arg("quickId"), it.arg("recordId"), back) }
+        course("/write", "Quick exams", "quick") { e -> val id = e.arg("id"); QuickWritePage(id, null, back) { back(); open("course/$id/quick/$it") } }
+        exam("/write/{quickId}") { QuickWritePage(it.arg("id"), it.arg("quickId"), back) { back() } }
+        course("/files") { FilesPage(it.arg("id"), back, open) }
+        course("/settings") { SettingsPage(it.arg("id"), back) { open("courses") } }
+
+        group("") { GroupPage(it.arg("id"), back, open) }
+        group("/mark/{part}/{memberId}") { CapstoneMarkPage(it.arg("id"), it.arg("part"), it.arg("memberId"), back) }
+        group("/journal/{memberId}/{week}") { ReviewPage(it.arg("id"), it.arg("memberId"), it.arg("week").toInt(), back) }
     }
+    LaunchedEffect(link) { if (link != null) { open(link); onLinkOpened() } }
 }
 
-/** The rest of the website, one tap away and already signed in. */
+/** Courses › CSE 2101 · Section 1 › Students. Only the course's own page has no page after its name. */
+private fun inCourse(crumbs: Crumbs, place: String, page: String?, to: String? = null) = listOfNotNull(
+    Crumb("Courses", "courses"),
+    Crumb(crumbs.of(place) ?: "Class", place.takeIf { page != null }, strong = true),
+    to?.let { Crumb(page!!, "$place/$it") },
+)
+
+private suspend fun placeName(api: Api, place: String): String? {
+    val id = place.substringAfter('/')
+    return if (place.startsWith("course/")) api.query(ClassNameQuery(id)).course?.let { className(it.code, it.section, it.term, it.finished) }
+    else api.query(GroupNameQuery(id)).capstoneGroup?.let { "Track ${it.track} · Group ${it.number} · ${it.session}" }
+}
+
+private fun NavBackStackEntry.arg(name: String) = arguments?.getString(name).orEmpty()
+
 @Composable
-fun MorePage(openMe: () -> Unit) = Page("More", null) { m ->
+fun MorePage(open: (String) -> Unit) = Page("More", null) { m ->
     val web = rememberWeb()
+    val context = LocalContext.current
+    val api = App.of(context).api
+    val act = rememberAct()
+    var imported by rememberSaveable { mutableStateOf<String?>(null) }
+    var made by rememberSaveable { mutableStateOf("") }
+    val pick = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) act.run {
+            val bytes = withContext(Dispatchers.IO) { runCatching { context.contentResolver.openInputStream(uri)?.use { it.readBytes() } }.getOrNull() } ?: throw ApiException("That file could not be read.")
+            val r = api.upload("/api/app/files?file=course", bytes, "application/json")
+            api.changes.incrementAndGet()
+            made = r.getString("id")
+            imported = (listOf("${r.getString("name")} is in your courses, with its students, exams and marks.") + r.getJSONArray("warnings").let { w -> List(w.length()) { w.getString(it) } }).joinToString("\n")
+        }
+    }
+    imported?.let { Ask("Course imported", it, "Open it", { imported = null; open("course/$made") }, { imported = null }) }
     CardList(m) {
-        item { Heading("Class") }
+        if (act.error != null) item { Wrong(act) }
+        item { Heading("Courses") }
         item {
             Items(
-                Item(Icons.Outlined.Add, "Add a course", "Or import one", web = true) { web("/dashboard") },
-                Item(Icons.Outlined.Archive, "Archived courses", web = true) { web("/dashboard/archived") },
-                Item(Icons.Outlined.Folder, "Resources", "Templates and shared files", web = true) { web("/resources") },
-                Item(Icons.Outlined.Mail, "Sent mail", web = true) { web("/dashboard/sent-mail") },
+                Item(Icons.Outlined.Add, "Add a course", "With its usual exams") { open("add") },
+                Item(Icons.Outlined.UploadFile, if (act.busy) "Importing…" else "Import a course", "The JSON file the website exported") { if (!act.busy) pick.launch("*/*") },
+                Item(Icons.Outlined.Archive, "Archived courses", "Look back, or restore one") { open("archived") },
             )
         }
-        item { Heading("Capstone") }
+        item { Heading("Files and mail") }
         item {
             Items(
-                Item(Icons.Outlined.BarChart, "Overview", web = true) { web("/capstone/overview") },
-                Item(Icons.Outlined.Groups, "My groups", "Marks and weekly journals", web = true) { web("/capstone") },
-                Item(Icons.Outlined.Checklist, "Quick grade", web = true) { web("/capstone/quick-grade") },
+                Item(Icons.Outlined.Folder, "Resources", "Templates and shared files") { open("resources") },
+                Item(Icons.Outlined.Mail, "Sent mail", "What was emailed for you") { open("mail") },
             )
         }
         item { Heading("You") }
+        item { Items(Item(Icons.Outlined.Person, "Account", "Name, appearance, updates, sign out") { open("me") }) }
+        item { Heading("On a bigger screen") }
         item {
             Items(
-                Item(Icons.Outlined.Person, "Account and appearance", "This app: look, phones, sign out", onClick = openMe),
-                Item(Icons.Outlined.Draw, "Signature and designation", "For course files and forms", web = true) { web("/settings#signature") },
-                Item(Icons.Outlined.Settings, "All settings", "Teaching, notifications, security, AI assistants", web = true) { web("/settings") },
+                Item(Icons.Outlined.Checklist, "Capstone quick grade", web = true) { web("/capstone/quick-grade") },
+                Item(Icons.Outlined.BarChart, "Capstone overview", web = true) { web("/capstone/overview") },
             )
         }
     }

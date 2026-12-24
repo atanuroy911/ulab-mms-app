@@ -13,6 +13,23 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.graphql.MyProjectGroupMutation
+import bd.edu.ulab.mms.graphql.fragment.ProjectFields
+import bd.edu.ulab.mms.graphql.type.MyProjectAction
+import bd.edu.ulab.mms.ui.Act
+import bd.edu.ulab.mms.ui.Ask
+import bd.edu.ulab.mms.ui.Button
+import bd.edu.ulab.mms.ui.Field
+import bd.edu.ulab.mms.ui.LocalSay
+import bd.edu.ulab.mms.ui.OutlinedButton
+import bd.edu.ulab.mms.ui.Sheet
+import bd.edu.ulab.mms.ui.Wrong
+import bd.edu.ulab.mms.ui.count
+import bd.edu.ulab.mms.ui.rememberAct
+import com.apollographql.apollo.api.Optional
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import bd.edu.ulab.mms.graphql.MyCourseQuery
@@ -86,19 +103,62 @@ fun MyCoursePage(id: String, back: () -> Unit) {
                 }
                 c.project?.let { p ->
                     item { Heading("Project group") }
-                    item {
-                        Block {
-                            if (p.groupNumber == null) Quiet(if (p.formingOpen) "You are in no group yet. Groups are being formed on the website." else "You are in no group.")
-                            else {
-                                Text("Group ${p.groupNumber}${p.title?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}", fontWeight = FontWeight.Medium)
-                                p.members.forEach { Line(it.name, it.studentId) }
-                            }
-                        }
-                    }
+                    item { ProjectCard(c.id, p.projectFields) { course.refresh() } }
                 }
             }
         }
     }
+}
+
+/** Their group; while groups are being formed: make one, join one, name the project, leave. */
+@Composable
+private fun ProjectCard(courseId: String, p: ProjectFields, changed: () -> Unit) {
+    val api = App.of(LocalContext.current).api
+    val say = LocalSay.current
+    val act = rememberAct()
+    var naming by rememberSaveable { mutableStateOf(false) }
+    var choosing by rememberSaveable { mutableStateOf(false) }
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    fun go(done: String, action: MyProjectAction, group: String? = null, title: String? = null) = act.run {
+        api.change(MyProjectGroupMutation(courseId, action, Optional.presentIfNotNull(group), Optional.presentIfNotNull(title)))
+        naming = false; choosing = false; changed(); say(done)
+    }
+    Block {
+        Wrong(act)
+        if (p.groupNumber == null) {
+            Quiet(if (p.formingOpen) "You are in no group yet. Groups have up to ${count(p.maxMembers, "member")}." else "You are in no group.")
+            if (p.formingOpen) {
+                if (p.groups.any { !it.full }) Button({ choosing = true }, Modifier.fillMaxWidth(), !act.busy) { Text("Join a group") }
+                OutlinedButton({ go("You have a group", MyProjectAction.CREATE) }, Modifier.fillMaxWidth(), !act.busy) { Text("Make a new group") }
+            }
+        } else {
+            Text("Group ${p.groupNumber}${p.title?.takeIf { it.isNotBlank() }?.let { ": $it" }.orEmpty()}", fontWeight = FontWeight.Medium)
+            p.members.forEach { Line(it.name, it.studentId) }
+            if (p.formingOpen) Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
+                Link(if (p.title.isNullOrBlank()) "Name the project" else "Rename the project") { naming = true }
+                Link("Leave") { leaving = true }
+            }
+        }
+    }
+    if (choosing) Sheet("Join a group", { choosing = false }) {
+        Wrong(act)
+        p.groups.filter { !it.full }.forEach { g ->
+            Block(onClick = { go("You joined group ${g.number}", MyProjectAction.JOIN, g.id) }) {
+                Text("Group ${g.number}${g.title?.let { ": $it" }.orEmpty()}", fontWeight = FontWeight.Medium)
+                Quiet(g.members.joinToString(", ") { it.name }.ifEmpty { "Nobody yet" })
+            }
+        }
+    }
+    if (naming) TitleSheet("Project title", p.title.orEmpty(), act, { naming = false }) { go("Saved", MyProjectAction.TITLE, p.groupId, it) }
+    if (leaving) Ask("Leave group ${p.groupNumber}?", "You can join another while groups are being formed.", "Leave", { leaving = false; go("You left the group", MyProjectAction.LEAVE, p.groupId) }, { leaving = false })
+}
+
+@Composable
+fun TitleSheet(label: String, now: String, act: Act, close: () -> Unit, save: (String) -> Unit) = Sheet(label, close) {
+    var title by rememberSaveable { mutableStateOf(now) }
+    Wrong(act)
+    Field(label, title, lines = 2) { title = it }
+    Button({ save(title.trim()) }, Modifier.fillMaxWidth(), title.isNotBlank() && title.trim() != now && !act.busy) { Text("Save") }
 }
 
 @Composable

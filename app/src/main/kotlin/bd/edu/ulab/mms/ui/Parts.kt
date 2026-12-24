@@ -1,6 +1,11 @@
 package bd.edu.ulab.mms.ui
 
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +16,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.WindowInsetsSides
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.only
@@ -20,7 +27,6 @@ import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
 import androidx.compose.material.icons.outlined.ErrorOutline
@@ -60,33 +66,42 @@ import java.util.Locale
 val LocalBarActions = staticCompositionLocalOf<@Composable RowScope.() -> Unit> { {} }
 val LocalTabsHeight = staticCompositionLocalOf { 0.dp }
 
-/** The main pages have the logo and a large title that shrinks into the bar as you scroll; the pages under them, the way back. */
+/** The main pages have the logo and a large title that shrinks into the bar as you scroll; the pages under them, the way back and the steps that led there.
+ * [inner] is a page inside a page (one question of an exam): its way back is not out of here, so the steps only tell where you are. */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun Page(title: String, back: (() -> Unit)?, actions: @Composable RowScope.() -> Unit = {}, bottom: @Composable () -> Unit = {}, content: @Composable (Modifier) -> Unit) {
+fun Page(title: String, back: (() -> Unit)?, inner: Boolean = false, actions: @Composable RowScope.() -> Unit = {}, bottom: @Composable () -> Unit = {}, content: @Composable (Modifier) -> Unit) {
     val scroll = TopAppBarDefaults.exitUntilCollapsedScrollBehavior()
-    val colors = TopAppBarDefaults.topAppBarColors(containerColor = MaterialTheme.colorScheme.background, scrolledContainerColor = MaterialTheme.colorScheme.background)
+    val colors = TopAppBarDefaults.topAppBarColors(containerColor = pageColor, scrolledContainerColor = pageColor)
     val tabs = LocalBarActions.current
     Scaffold(
         modifier = if (back == null) Modifier.nestedScroll(scroll.nestedScrollConnection) else Modifier,
         topBar = {
             if (back == null) {
                 LargeTopAppBar(
-                    title = { Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                    title = { Text(titled(title), Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis) },
                     navigationIcon = { Box(Modifier.padding(start = 12.dp, end = 4.dp)) { Logo(36) } },
                     actions = { actions(); tabs() }, colors = colors, scrollBehavior = scroll, expandedHeight = 116.dp,
                 )
             } else {
-                CenterAlignedTopAppBar(
-                    title = { Text(title, Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium) },
-                    navigationIcon = { IconButton(onClick = back) { Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", Modifier.size(20.dp)) } },
+                val way = LocalWay.current
+                val crumbs = LocalCrumbs.current
+                Column(Modifier.background(pageColor)) {
+                    CenterAlignedTopAppBar(
+                    title = { Text(titled(title), Modifier.semantics { heading() }, maxLines = 1, overflow = TextOverflow.Ellipsis, style = MaterialTheme.typography.titleMedium.copy(fontFamily = LocalShown.current.skin.head)) },
+                    navigationIcon = { IconButton({ crumbs?.stay(); back() }) { Icon(Icons.AutoMirrored.Filled.ArrowBackIos, "Back", Modifier.size(20.dp)) } },
                     actions = actions, colors = colors,
                 )
+                if (way.isNotEmpty()) CrumbLine(way, back.takeIf { !inner })
+                }
             }
         },
-        bottomBar = bottom,
+        bottomBar = bottom, containerColor = pageColor, contentColor = MaterialTheme.colorScheme.onBackground,
         contentWindowInsets = WindowInsets.systemBars.only(WindowInsetsSides.Horizontal + if (LocalTabsHeight.current > 0.dp) WindowInsetsSides.Top else WindowInsetsSides.Vertical),
-    ) { inner -> content(Modifier.padding(inner)) }
+    ) { inner ->
+        // The keyboard takes only what the bar at the bottom has not already moved up for.
+        content(Modifier.padding(inner).consumeWindowInsets(inner).imePadding())
+    }
 }
 
 /** The usual page body: cards under each other. */
@@ -97,10 +112,10 @@ fun CardList(modifier: Modifier = Modifier, content: LazyListScope.() -> Unit) =
 @Composable
 fun Block(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, color: Color = MaterialTheme.colorScheme.surfaceContainerLow, content: @Composable ColumnScope.() -> Unit) {
     Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
+        modifier = modifier.fillMaxWidth().framed(),
+        shape = corner(16.dp),
         colors = CardDefaults.cardColors(containerColor = color),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = cardLine(),
     ) {
         Column(Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
     }
@@ -133,7 +148,7 @@ fun Tag(text: String, color: Color = MaterialTheme.colorScheme.secondaryContaine
 
 @Composable
 fun Notice(text: String, modifier: Modifier = Modifier) =
-    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer, shape = RoundedCornerShape(12.dp)) {
+    Surface(modifier.fillMaxWidth(), color = MaterialTheme.colorScheme.errorContainer, contentColor = MaterialTheme.colorScheme.onErrorContainer, shape = corner(12.dp)) {
         Row(Modifier.padding(14.dp), Arrangement.spacedBy(10.dp)) {
             Icon(Icons.Outlined.ErrorOutline, null, Modifier.size(20.dp))
             Text(text, style = MaterialTheme.typography.bodyMedium)
@@ -156,13 +171,26 @@ fun AttendanceBar(classes: Int, attended: Int, percent: Double?, min: Int) {
 }
 
 @Composable
-fun Ask(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) = AlertDialog(
-    onDismissRequest = onNo,
+fun Ask(title: String, text: String, yes: String, onYes: () -> Unit, onNo: () -> Unit) {
+    val crumbs = LocalCrumbs.current
+    val no = { crumbs?.stay(); onNo() }
+    AlertDialog(
+    onDismissRequest = no,
     title = { Text(title) },
     text = { Text(text) },
     confirmButton = { TextButton(onClick = onYes) { Text(yes) } },
-    dismissButton = { TextButton(onClick = onNo) { Text("Cancel") } },
-)
+    dismissButton = { TextButton(onClick = no) { Text("Cancel") } },
+    )
+}
+
+/** The way out of a page where something may be typed and not saved: it asks first when [unsaved]. */
+@Composable
+fun careful(unsaved: Boolean, lost: String, back: () -> Unit): () -> Unit {
+    var leaving by rememberSaveable { mutableStateOf(false) }
+    androidx.activity.compose.BackHandler(unsaved) { leaving = true }
+    if (leaving) Ask("Leave without saving?", lost, "Leave", { leaving = false; back() }, { leaving = false })
+    return { if (unsaved) leaving = true else back() }
+}
 
 /** "15% shared" for one of three quizzes that count 15% together. */
 fun weight(percent: Double, shared: Boolean) = "${number(percent)}% of the grade${if (shared) ", shared" else ""}"

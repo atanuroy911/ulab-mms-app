@@ -27,6 +27,10 @@ class SessionStore(context: Context) {
     private val _person = MutableStateFlow(readPerson())
     val person: StateFlow<Person?> = _person
 
+    // Before init, which may sign out and so put the look back to the standard one.
+    private val _appearance = MutableStateFlow(Appearance.of(prefs.getString("appearance", null)))
+    val appearance: StateFlow<Appearance> = _appearance
+
     @Volatile
     var tokens: Tokens? = if (_person.value == null) null else readTokens()
         private set
@@ -34,13 +38,42 @@ class SessionStore(context: Context) {
     init {
         // Restored without its key (or damaged): sign in again.
         if (_person.value != null && tokens == null) clear()
+        afterUpdate()
     }
+
+    /** A new version starts with a fresh sign-in, so nothing an older one kept is carried on. */
+    private fun afterUpdate() {
+        // 0: a version from before this was kept (1.1).
+        val before = prefs.getInt("build", 0)
+        if (before == BuildConfig.VERSION_CODE) return
+        val old = tokens
+        if (old != null) {
+            prefs.edit(commit = true) { putString("retired", encrypt("${old.access}\n${old.refresh}")); putBoolean("updated", true) }
+            clear()
+        }
+        prefs.edit(commit = true) { putInt("build", BuildConfig.VERSION_CODE) }
+    }
+
+    /** The sign-in from before the update, until the server has been told it is over (Api.retire). */
+    var retired: Tokens?
+        get() = readTokens("retired")
+        set(value) = prefs.edit(commit = true) { if (value == null) remove("retired") else putString("retired", encrypt("${value.access}\n${value.refresh}")) }
+
+    /** Signed out by an update: the sign-in page says so, until someone signs in. */
+    val signedOutByUpdate get() = prefs.getBoolean("updated", false)
 
     private val _look = MutableStateFlow(Look.entries.find { it.name == prefs.getString("look", null) } ?: Look.DARK)
     val look: StateFlow<Look> = _look
     fun setLook(look: Look) {
         prefs.edit { putString("look", look.name) }
         _look.value = look
+    }
+
+    /** False while a choice made here still has to reach the account. */
+    val appearanceSent get() = prefs.getBoolean("appearanceSent", true)
+    fun setAppearance(a: Appearance, sent: Boolean) {
+        prefs.edit { putString("appearance", a.json()); putBoolean("appearanceSent", sent) }
+        _appearance.value = a
     }
 
     /** The website. Only debug builds can point elsewhere. */
@@ -58,14 +91,31 @@ class SessionStore(context: Context) {
         get() = prefs.getString("toldVersion", null)
         set(value) = prefs.edit { putString("toldVersion", value) }
 
+    /** Android shows its question only so often; after the first, its settings page is the way. */
+    var askedNotify: Boolean
+        get() = prefs.getBoolean("askedNotify", false)
+        set(value) = prefs.edit { putBoolean("askedNotify", value) }
+
+    /** The new version a notification has already told about. */
+    var notifiedVersion: String?
+        get() = prefs.getString("notifiedVersion", null)
+        set(value) = prefs.edit { putString("notifiedVersion", value) }
+
     fun signedIn(person: Person, tokens: Tokens) {
         save(tokens)
         prefs.edit {
             putString("role", person.role.rawValue)
             putString("name", person.name)
             putString("studentId", person.studentId)
+            remove("updated")
         }
         _person.value = person
+    }
+
+    /** Renamed in the app. */
+    fun rename(name: String) {
+        prefs.edit { putString("name", name) }
+        _person.value = _person.value?.copy(name = name)
     }
 
     fun save(tokens: Tokens) {
@@ -75,7 +125,8 @@ class SessionStore(context: Context) {
 
     fun clear() {
         tokens = null
-        prefs.edit { listOf("tokens", "role", "name", "studentId", "lastNotified").forEach(::remove) }
+        prefs.edit { listOf("tokens", "role", "name", "studentId", "lastNotified", "appearance", "appearanceSent").forEach(::remove) }
+        _appearance.value = Appearance()
         _person.value = null
     }
 
@@ -96,8 +147,8 @@ class SessionStore(context: Context) {
         return Person(role, prefs.getString("name", "").orEmpty(), prefs.getString("studentId", null))
     }
 
-    private fun readTokens(): Tokens? {
-        val parts = prefs.getString("tokens", null)?.let(::decrypt)?.split("\n") ?: return null
+    private fun readTokens(name: String = "tokens"): Tokens? {
+        val parts = prefs.getString(name, null)?.let(::decrypt)?.split("\n") ?: return null
         return if (parts.size == 2) Tokens(parts[0], parts[1]) else null
     }
 

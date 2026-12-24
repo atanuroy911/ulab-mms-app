@@ -1,0 +1,130 @@
+# Running a course and a capstone group: what 1.2 brought into the app.
+query TeacherHome {
+  courses { id code name section type finished studentCount classTime classRoom classDays openClass { id present late } }
+  attention { id kind where text action courseId path }
+}
+
+query ArchivedCourses { courses(archived: true) { id code name section term type studentCount } }
+
+query CourseSetup($id: ID!) {
+  course(id: $id) {
+    id name code section type finished archived classTime classRoom classDays
+    settings {
+      semester year quizWeight quizCounts quizBestOf assignmentWeight assignmentCounts assignmentBestOf projectWeight
+      gradesShown finalMarksShown secondCode
+    }
+  }
+}
+
+query ExamPlan($id: ID!) {
+  course(id: $id) {
+    id archived studentCount
+    weights { total problems parts { name weight items } }
+    exams { id name category outOf weight weightShared cos questions markedCount }
+  }
+}
+
+query CourseStudentPage($id: ID!, $recordId: ID!) {
+  course(id: $id) {
+    id archived
+    student(recordId: $recordId) {
+      student { ...StudentFields }
+      incomplete probation total markedWeight grade
+      marks { examId name outOf mark }
+      attendance { classes attended percent }
+    }
+  }
+}
+
+query CoPoPage($id: ID!) {
+  course(id: $id) {
+    id
+    coPo {
+      threshold students exams canEdit department
+      maximums { examId name outOf maximums }
+      cos { name average attained }
+      pos { name average attained }
+      mapping { co pos }
+      results { student { ...StudentFields } percents }
+    }
+  }
+}
+
+query Project($id: ID!) { course(id: $id) { id archived project { ...Board } } }
+
+query QuickExams($id: ID!) {
+  course(id: $id) { id quickExams { id title status availability questions outOf minutes opensAt closesAt started submitted toMark } }
+}
+
+query QuickExamPage($courseId: ID!, $id: ID!) {
+  course(id: $courseId) {
+    id
+    quickExam(id: $id) {
+      id title status availability questions outOf minutes opensAt closesAt marksColumn started submitted toMark setup { problems paper { sets { questions { type } } } }
+      papers { student { ...StudentFields } state score outOf toMark warnings }
+      questionResults { set number shown { ...Rich } answered right toMark written }
+    }
+  }
+}
+
+query QuickPaperPage($courseId: ID!, $id: ID!, $studentId: ID!) {
+  course(id: $courseId) { id quickExam(id: $id) { id paper(studentRecordId: $studentId) { ...Paper } } }
+}
+
+query CourseFiles($id: ID!) { course(id: $id) { id code files { name detail kind path page } } me { signature } }
+
+query Resources($folderId: ID) { resources(folderId: $folderId) { id name folders { id name } files { id name bytes addedAt path } } }
+
+query SentMail($page: Int) { sentMail(page: $page) { total items { id subject recipients sent problem at } } }
+
+query CapstoneGroupPage($id: ID!) { capstoneGroup(id: $id) { ...GroupFields } }
+
+mutation AddCourse($course: NewCourseInput!) { addCourse(course: $course) { id } }
+mutation UpdateCourse($id: ID!, $settings: CourseSettingsInput!) { updateCourse(courseId: $id, settings: $settings) { id } }
+mutation SetCourseState($id: ID!, $state: CourseState!) { setCourseState(courseId: $id, state: $state) { id } }
+mutation AddExam($id: ID!, $exam: NewExamInput!) { addExam(courseId: $id, exam: $exam) { id } }
+mutation UpdateExam($id: ID!, $examId: ID!, $exam: ExamInput!) { updateExam(courseId: $id, examId: $examId, exam: $exam) { id } }
+mutation DeleteExam($id: ID!, $examId: ID!) { deleteExam(courseId: $id, examId: $examId) { id } }
+mutation AddStudents($id: ID!, $students: [NewStudentInput!]!) { addStudents(courseId: $id, students: $students) { added refused } }
+mutation UpdateStudent($id: ID!, $recordId: ID!, $student: StudentInput!) { updateStudent(courseId: $id, studentRecordId: $recordId, student: $student) { incomplete } }
+mutation RemoveStudent($id: ID!, $recordId: ID!) { removeStudent(courseId: $id, studentRecordId: $recordId) }
+mutation AnnounceMarks($id: ID!) { announceMarks(courseId: $id) }
+mutation ArrangeProject($id: ID!, $change: ProjectChange!) { arrangeProject(courseId: $id, change: $change) { ...Board } }
+mutation ScoreProject($id: ID!, $examId: ID!, $groupId: ID!, $score: ProjectScoreInput!) {
+  scoreProject(courseId: $id, examId: $examId, groupId: $groupId, score: $score) { ...Board }
+}
+mutation QuickExamDo($courseId: ID!, $id: ID!, $action: QuickExamAction!) { quickExamAction(courseId: $courseId, quickExamId: $id, action: $action) { id } }
+mutation MarkQuickAnswer($courseId: ID!, $id: ID!, $studentId: ID!, $position: Int!, $marks: Float, $feedback: String) {
+  markQuickAnswer(courseId: $courseId, quickExamId: $id, studentRecordId: $studentId, position: $position, marks: $marks, feedback: $feedback) { ...Paper }
+}
+mutation SaveCapstoneMarks($id: ID!, $part: String!, $marks: [CapstoneMarkInput!]!) {
+  saveCapstoneMarks(groupId: $id, part: $part, marks: $marks) { saved refused group { ...GroupFields } }
+}
+mutation ReviewJournal($id: ID!, $entryIds: [ID!]!, $satisfied: Boolean!, $feedback: String!) {
+  reviewJournal(groupId: $id, entryIds: $entryIds, satisfied: $satisfied, feedback: $feedback) { ...GroupFields }
+}
+mutation CloseMissedWeek($id: ID!, $memberId: ID!, $week: Int!, $feedback: String!) {
+  closeMissedWeek(groupId: $id, memberId: $memberId, week: $week, feedback: $feedback) { ...GroupFields }
+}
+mutation RemindJournal($id: ID!) { remindJournal(groupId: $id) }
+mutation UpdateMe($name: String, $designation: String) { updateMe(name: $name, designation: $designation) { name designation } }
+
+fragment Board on ProjectBoard {
+  started open maxMembers link
+  exams { id name outOf rubric { name levels { value text } } }
+  groups { id number title members { ...StudentFields } scores { examId levels mark note members { recordId mark levels } } }
+  ungrouped { ...StudentFields }
+}
+
+fragment Paper on QuickPaper {
+  student { ...StudentFields }
+  submitted score outOf toMark
+  answers { position shownQuestion { ...Rich } type outOf shownAnswer { ...Rich } pictures shownKey { ...Rich } points pending byTeacher feedback }
+}
+
+fragment GroupFields on CapstoneGroup {
+  id session running track number title role supervisor toReview path
+  members { id studentId name journalSubmitted score letter }
+  marking { part name outOf rubric { name levels { value text } } marks { memberId score levels comment } }
+  journal { memberId studentId name weeks { week due entryId state submittedAt daysLate answers { worked finished problems next } link satisfied feedback } }
+}

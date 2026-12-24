@@ -1,0 +1,62 @@
+# Quick exams from both ends, and the peer review.
+query MyExam($id: ID!) { myQuickExam(id: $id) { ...Sitting } }
+mutation StartMyExam($id: ID!) { startMyQuickExam(id: $id) { ...Sitting } }
+mutation AnswerMyExam($id: ID!, $position: Int!, $answer: ExamAnswerInput) { answerMyQuickExam(id: $id, position: $position, answer: $answer) }
+mutation LeftMyExam($id: ID!, $back: Boolean!) { leftMyQuickExam(id: $id, back: $back) }
+mutation SubmitMyExam($id: ID!) { submitMyQuickExam(id: $id) { ...Sitting } }
+
+query MyPeerReview($groupId: ID!) { myPeerReview(groupId: $groupId) { ...PeerForm } }
+mutation StartMyPeerReview($groupId: ID!) { startMyPeerReview(groupId: $groupId) { ...PeerForm } }
+mutation SendMyPeerReview($groupId: ID!, $answers: [PeerAnswerInput!]!) { sendMyPeerReview(groupId: $groupId, answers: $answers) { ...PeerForm } }
+
+query QuickSetup($courseId: ID!, $id: ID!) { course(id: $courseId) { id quickExam(id: $id) { id status setup { ...Setup } } } }
+query QuickChoices($courseId: ID!) {
+  course(id: $courseId) { id studentCount exams { id name outOf cos questions inProject } students { student { ...StudentFields } } }
+  practicalTopics { language topic title level }
+}
+query QuickCheck($paper: QuickPaperInput!) { quickPaperCheck(paper: $paper) { ...PaperText } }
+query QuickPrompt($topic: String!, $choice: Int!, $short: Int!, $written: Int!, $code: Int!, $language: String, $sets: Int!) {
+  quickExamPrompt(topic: $topic, choice: $choice, short: $short, written: $written, code: $code, language: $language, sets: $sets)
+}
+mutation SaveQuickExam($courseId: ID!, $id: ID, $exam: QuickExamInput!) { saveQuickExam(courseId: $courseId, quickExamId: $id, exam: $exam) { id status setup { ...Setup } } }
+mutation DeleteQuickExam($courseId: ID!, $id: ID!) { deleteQuickExam(courseId: $courseId, quickExamId: $id) }
+
+mutation SaveCoPoMapping($id: ID!, $rows: [CoPoRowInput!], $department: Boolean!) { saveCoPoMapping(courseId: $id, rows: $rows, department: $department) { id } }
+mutation SaveCoMaximums($id: ID!, $examId: ID!, $maximums: [Float!]!) { saveCoMaximums(courseId: $id, examId: $examId, maximums: $maximums) { id } }
+mutation SaveSignature($image: String) { saveSignature(image: $image) { signature } }
+mutation SaveJournalEmails($when: JournalEmails!) { saveJournalEmails(when: $when) { journalEmails } }
+query MySignature { me { signature } }
+
+fragment Rich on RichText { text html }
+
+fragment Sitting on MySitting {
+  id title course questions outOf minutes extraMinutes opensAt closesAt availability staysOpen guarded practice written studentId
+  instructions { ...Rich }
+  paper {
+    serverNow deadline submitted timeRanOut cancelled timesAway secondsAway awaySince marksShown score outOf pending reviewLater
+    questions {
+      position type points language
+      text { ...Rich }
+      options { ...Rich }
+      practical { language prompt { ...Rich } starter run tables { name columns rows } examples { call expected } }
+      answer { choice text code language blocks { text picture kept } }
+      review { right rightChoice everyone points outOf pending feedback comments { about text minus } modelAnswer { ...Rich } accepted }
+    }
+  }
+}
+
+fragment PeerForm on PeerReview {
+  groupId state started closes teammates sameAtMost
+  questions { key kind text people { id name } options { index text } total unit withYourself sameCounts nobody }
+}
+
+fragment PaperText on QuickPaperText {
+  text problems questions outOf
+  sets { name questions { type text points options right accepted keyPoints { text points } modelAnswer language checks avoid topic problems notes } }
+}
+
+fragment Setup on QuickExamSetup {
+  title instructions minutes opensAt closesAt shuffleQuestions shuffleOptions staysOpen guarded countsAttendance practice trustAutoMarks
+  onlyFor extraTime { studentRecordId minutes } examId newColumn newColumnOutOf locked problems
+  paper { ...PaperText }
+}

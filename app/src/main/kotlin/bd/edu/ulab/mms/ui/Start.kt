@@ -16,20 +16,20 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Assessment
+import androidx.compose.material.icons.outlined.Bolt
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.staticCompositionLocalOf
@@ -40,54 +40,86 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.BuildConfig
 import bd.edu.ulab.mms.data.ApiException
-import bd.edu.ulab.mms.data.isNewer
+import bd.edu.ulab.mms.data.Update
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.AppInfoQuery
+import kotlinx.coroutines.launch
 
 /** What the server says about itself; null until it has answered. */
 val LocalAppInfo = staticCompositionLocalOf<AppInfoQuery.App?> { null }
 
-/** The released version, when it is newer than this one. */
-fun newVersion(latest: String?) = latest?.takeIf { isNewer(it, BuildConfig.VERSION_NAME) }
-
-/** The website's page with the newest app and how to install it. */
+/** The website's page with the newest app and how to install it: when installing from here doesn't work. */
 fun openUpdatePage(context: Context) = openInBrowser(context, "${App.of(context).session.server}/app".toUri())
 
-/** Everything, unless this build is too old for the server. */
+/** Looks for a new version whenever the app comes to the front. Everything else, unless this build is too old for the server. */
 @Composable
-fun UpdateGate(content: @Composable () -> Unit) {
-    val context = LocalContext.current
-    val app = App.of(context)
-    var info by remember { mutableStateOf<AppInfoQuery.App?>(null) }
-    LaunchedEffect(Unit) {
+fun UpdateGate(asked: Boolean, onAsked: () -> Unit, content: @Composable () -> Unit) {
+    val app = App.of(LocalContext.current)
+    val info by app.updater.info.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+    LifecycleResumeEffect(Unit) {
         // Offline is no reason to stop here; the pages say so themselves.
-        try { info = app.api.anonymous(AppInfoQuery()).app } catch (_: ApiException) { }
+        scope.launch { try { app.updater.check() } catch (_: ApiException) { } }
+        onPauseOrDispose {}
     }
     CompositionLocalProvider(LocalAppInfo provides info) {
         if ((info?.minimumBuild ?: 0) > BuildConfig.VERSION_CODE) {
-            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.spacedBy(12.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+            Column(Modifier.fillMaxSize().safeDrawingPadding().padding(32.dp), Arrangement.spacedBy(16.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
+                Logo(72)
                 Text("Time to update", style = MaterialTheme.typography.headlineSmall)
-                Text("This version of the app no longer works with the website. Install the new one to go on.", textAlign = TextAlign.Center)
-                Button(onClick = { openUpdatePage(context) }) { Text("Get the new version") }
+                Text("This version no longer works with the website. The new one takes a minute.", textAlign = TextAlign.Center)
+                UpdateSteps()
             }
         } else {
             content()
-            val newer = newVersion(info?.latestVersion)
+            val newer = app.updater.newer
             var told by remember { mutableStateOf(app.session.toldVersion) }
-            if (newer != null && newer != told) {
-                val done = { app.session.toldVersion = newer; told = newer }
+            if (newer != null && (newer != told || asked)) {
+                val done = { app.session.toldVersion = newer; told = newer; onAsked() }
                 AlertDialog(
                     onDismissRequest = done,
-                    title = { Text("Version $newer is out") },
-                    text = { Text("Install it over this one; you stay signed in. You can also do it later, from Me.") },
-                    confirmButton = { TextButton(onClick = { done(); openUpdatePage(context) }) { Text("Get it") } },
+                    title = { Text("Version $newer is ready") },
+                    text = { Column(verticalArrangement = Arrangement.spacedBy(16.dp)) { Text("It installs over this one. You sign in again afterwards; nothing you saved is lost."); UpdateSteps() } },
+                    confirmButton = {},
                     dismissButton = { TextButton(onClick = done) { Text("Later") } },
                 )
             }
         }
+    }
+}
+
+/** One button from "there is a new version" to the phone's installer, and what to do when that fails. */
+@Composable
+fun UpdateSteps() {
+    val context = LocalContext.current
+    val updater = App.of(context).updater
+    val state by updater.state.collectAsStateWithLifecycle()
+    Column(Modifier.fillMaxWidth(), Arrangement.spacedBy(10.dp)) {
+        when (val s = state) {
+            is Update.Downloading -> { Quiet(if (s.part > 0) "Downloading, ${(s.part * 100).toInt()}%" else "Downloading"); Bar(s.part) }
+            is Update.Failed -> { Notice(s.why); Button({ updater.install() }, Modifier.fillMaxWidth()) { Text("Try again") }; OutlinedButton({ openUpdatePage(context) }, Modifier.fillMaxWidth()) { Text("Get it from the website") } }
+            is Update.Ready ->
+                if (s.allowed) { Quiet("Your phone asks once more before it installs."); Button({ updater.install() }, Modifier.fillMaxWidth()) { Text("Install") } }
+                else { Quiet("One time only: turn on \"Allow from this source\", then come back here."); Button({ updater.allow(context) }, Modifier.fillMaxWidth()) { Text("Allow updates") } }
+            Update.None -> Button({ updater.install() }, Modifier.fillMaxWidth()) { Text("Update now") }
+        }
+    }
+}
+
+/** On the first page until the new version is in. */
+@Composable
+fun UpdateBanner() {
+    val app = App.of(LocalContext.current)
+    app.updater.info.collectAsStateWithLifecycle().value
+    val newer = app.updater.newer ?: return
+    Block(color = MaterialTheme.colorScheme.primaryContainer) {
+        Text("Version $newer is ready", style = MaterialTheme.typography.titleMedium)
+        UpdateSteps()
     }
 }
 
@@ -110,10 +142,15 @@ fun SignInPage(error: String?, busy: Boolean, onSignIn: () -> Unit) {
                 listOf(
                     Icons.Outlined.Assessment to "Marks and grades as they come in",
                     Icons.Outlined.QrCodeScanner to "Attendance with one scan",
+                    Icons.Outlined.Bolt to "Quick exams, written and answered here",
                     Icons.Outlined.Notifications to "Updates and deadlines on your phone",
                 ).forEach { (icon, text) ->
                     Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) { IconSpot(icon, size = 36); Text(text, style = MaterialTheme.typography.bodyMedium) }
                 }
+            }
+            if (app.session.signedOutByUpdate && error == null) Block(color = MaterialTheme.colorScheme.primaryContainer) {
+                Text("You're on version ${BuildConfig.VERSION_NAME}", fontWeight = FontWeight.SemiBold)
+                Text("Please sign in again to finish the update.", style = MaterialTheme.typography.bodyMedium)
             }
             if (error != null) Notice(error)
             Button(onClick = onSignIn, enabled = !busy, modifier = Modifier.fillMaxWidth().height(52.dp)) {
@@ -129,7 +166,7 @@ fun SignInPage(error: String?, busy: Boolean, onSignIn: () -> Unit) {
         AlertDialog(
             onDismissRequest = { editServer = false },
             title = { Text("Test server") },
-            text = { OutlinedTextField(server, { server = it }, singleLine = true, label = { Text("Address") }) },
+            text = { TextBox(server, { server = it }, "Address") },
             confirmButton = { TextButton(onClick = { app.session.server = server; editServer = false }) { Text("Use it") } },
         )
     }

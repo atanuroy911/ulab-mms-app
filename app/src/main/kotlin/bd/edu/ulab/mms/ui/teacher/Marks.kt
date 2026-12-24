@@ -1,6 +1,5 @@
 package bd.edu.ulab.mms.ui.teacher
 
-import androidx.compose.ui.unit.Dp
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -12,9 +11,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
-import bd.edu.ulab.mms.ui.Button
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -31,6 +28,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.MarkEntry
@@ -40,6 +38,7 @@ import bd.edu.ulab.mms.graphql.fragment.ExamMarksFields
 import bd.edu.ulab.mms.graphql.type.MarkInput
 import bd.edu.ulab.mms.ui.Ask
 import bd.edu.ulab.mms.ui.Block
+import bd.edu.ulab.mms.ui.Button
 import bd.edu.ulab.mms.ui.CardList
 import bd.edu.ulab.mms.ui.Initials
 import bd.edu.ulab.mms.ui.LoadedPage
@@ -47,6 +46,7 @@ import bd.edu.ulab.mms.ui.Notice
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Quiet
 import bd.edu.ulab.mms.ui.Tag
+import bd.edu.ulab.mms.ui.TextBox
 import bd.edu.ulab.mms.ui.count
 import bd.edu.ulab.mms.ui.number
 import bd.edu.ulab.mms.ui.rememberAct
@@ -76,7 +76,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit) {
         { if (typed.isNotEmpty()) leaving = true else back() },
         bottom = {
             if (exam != null && typed.isNotEmpty()) Surface(tonalElevation = 3.dp, modifier = Modifier.imePadding()) {
-                val entries = typed.mapValues { MarkEntry.read(it.value, exam.cos, exam.outOf) }
+                val entries = typed.mapValues { MarkEntry.read(it.value, exam.cos, exam.outOf, exam.questions) }
                 val wrong = entries.values.count { it is MarkEntry.Wrong }
                 Button(
                     enabled = !act.busy && wrong == 0,
@@ -86,7 +86,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit) {
                             said = null
                             val sent = typed.toMap()
                             val marks = entries.mapNotNull { (id, e) ->
-                                (e as? MarkEntry.Mark)?.let { MarkInput(studentRecordId = id, mark = Optional.present(it.total), coMarks = Optional.presentIfNotNull(it.cos), nonCoMark = Optional.presentIfNotNull(it.nonCo)) }
+                                (e as? MarkEntry.Mark)?.let { MarkInput(studentRecordId = id, mark = Optional.present(it.total), coMarks = Optional.presentIfNotNull(it.cos), nonCoMark = Optional.presentIfNotNull(it.nonCo), questionMarks = Optional.presentIfNotNull(it.questions)) }
                             }
                             val r = api.change(SaveMarksMutation(courseId, examId, marks)).saveMarks
                             val refused = r.refused.associate { it.studentRecordId to it.reason }
@@ -114,7 +114,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit) {
                 }
                 item {
                     Quiet("Out of ${number(e.outOf)} · ${weight(e.weight, e.weightShared)} · ${e.markedCount} marked${e.average?.let { " · average ${number(it)}" }.orEmpty()}")
-                    if (e.cos > 0) Quiet("The mark is the total of the CO marks and Non-CO.")
+                    if (e.questions > 0) Quiet("The mark is the total of its ${count(e.questions, "question")}.") else if (e.cos > 0) Quiet("The mark is the total of the CO marks and Non-CO.")
                 }
                 act.error?.let { item { Notice(it.message.orEmpty()) } }
                 said?.let { item { Block { Text(it) } } }
@@ -128,7 +128,8 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit) {
 @Composable
 private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: SnapshotStateMap<String, List<String>>, onType: () -> Unit) = Block {
     val s = m.student.studentFields
-    val saved = MarkEntry.boxes(e.cos, m.mark, m.coMarks, m.nonCoMark)
+    val saved = MarkEntry.boxes(e.cos, m.mark, m.coMarks, m.nonCoMark, e.questions, m.questionMarks)
+    val split = e.cos > 0 || e.questions > 0
     val boxes = typed[s.recordId] ?: saved
     fun change(at: Int, text: String) {
         onType()
@@ -136,10 +137,10 @@ private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: Snaps
         // Back to what is saved: nothing to send.
         if (next == saved) { typed.remove(s.recordId) } else { typed[s.recordId] = next }
     }
-    val entry = typed[s.recordId]?.let { MarkEntry.read(it, e.cos, e.outOf) }
+    val entry = typed[s.recordId]?.let { MarkEntry.read(it, e.cos, e.outOf, e.questions) }
     val field: @Composable (Int, String, Dp) -> Unit = { i, label, width ->
-        OutlinedTextField(
-            boxes[i], { change(i, it) }, Modifier.width(width), singleLine = true, label = { Text(label) }, isError = entry is MarkEntry.Wrong,
+        TextBox(
+            boxes[i], { change(i, it) }, label, Modifier.width(width), wrong = entry is MarkEntry.Wrong,
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal, imeAction = ImeAction.Next),
         )
     }
@@ -149,15 +150,15 @@ private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: Snaps
             Text(s.name, fontWeight = FontWeight.Medium)
             Quiet(s.studentId)
         }
-        if (e.cos == 0) field(0, "Mark", 104.dp)
+        if (!split) field(0, "Mark", 104.dp)
     }
     if (s.withdrawn) Tag("Withdrawn")
-    if (e.cos > 0) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        boxes.indices.forEach { i -> field(i, if (i < e.cos) "CO${i + 1}" else "Non-CO", 96.dp) }
+    if (split) FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        boxes.indices.forEach { i -> field(i, if (e.questions > 0) "Q${i + 1}" else if (i < e.cos) "CO${i + 1}" else "Non-CO", if (e.questions > 0) 72.dp else 96.dp) }
     }
     when (entry) {
         is MarkEntry.Wrong -> Text(entry.why, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-        is MarkEntry.Mark -> Quiet(if (e.cos > 0) "Total ${number(entry.total)} of ${number(e.outOf)}, not saved yet" else "Not saved yet")
-        null -> if (e.cos > 0) m.mark?.let { Quiet("Total ${number(it)} of ${number(e.outOf)}") }
+        is MarkEntry.Mark -> Quiet(if (split) "Total ${number(entry.total)} of ${number(e.outOf)}, not saved yet" else "Not saved yet")
+        null -> if (split) m.mark?.let { Quiet("Total ${number(it)} of ${number(e.outOf)}") }
     }
 }

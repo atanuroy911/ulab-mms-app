@@ -2,12 +2,14 @@ package bd.edu.ulab.mms.data
 
 import android.content.ActivityNotFoundException
 import android.content.Context
+import android.content.Intent
 import android.content.res.Configuration
 import android.net.Uri
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import bd.edu.ulab.mms.App
 import android.os.Build
 import android.widget.Toast
+import androidx.browser.customtabs.CustomTabsClient
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.net.toUri
 import bd.edu.ulab.mms.graphql.SignInMutation
@@ -27,7 +29,10 @@ data class Pkce(val verifier: String, val state: String) {
     }
 }
 
-/** Opens a page of the website over the app, in the phone's own browser. */
+/**
+ * Opens a page of the website over the app, in the phone's own browser. The browser is named, because
+ * the app itself opens many of the website's links (MainActivity) and would be handed them back.
+ */
 fun openInBrowser(context: Context, uri: Uri) {
     try {
         // The browser's bar in the app's own colours.
@@ -36,7 +41,14 @@ fun openInBrowser(context: Context, uri: Uri) {
         val dark = look == Look.DARK || look == Look.PHONE && phoneDark
         val bar = CustomTabColorSchemeParams.Builder().setToolbarColor(if (dark) 0xFF111827.toInt() else 0xFFF8F8F8.toInt()).build()
         CustomTabsIntent.Builder().setShowTitle(true).setDefaultColorSchemeParams(bar)
-            .setColorScheme(if (dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT).build().launchUrl(context, uri)
+            .setColorScheme(if (dark) CustomTabsIntent.COLOR_SCHEME_DARK else CustomTabsIntent.COLOR_SCHEME_LIGHT).build()
+            .run {
+                // So that the website doesn't offer this app to someone who is in it.
+                intent.putExtra(Intent.EXTRA_REFERRER, Uri.parse("android-app://${context.packageName}"))
+                val browser = CustomTabsClient.getPackageName(context, null)
+                if (browser != null) { intent.setPackage(browser); launchUrl(context, uri) }
+                else context.startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).setData(uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+            }
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "No browser is installed on this phone.", Toast.LENGTH_LONG).show()
     }

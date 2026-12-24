@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.corner
 import bd.edu.ulab.mms.ui.LocalTabsHeight
 import androidx.compose.foundation.background
 import android.Manifest
@@ -34,7 +35,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import bd.edu.ulab.mms.ui.Button
@@ -153,9 +153,9 @@ fun CheckInPage(onDone: () -> Unit) = Page("Check in", null) { m ->
             Box(m.fillMaxSize()) {
                 Scanner(::found)
                 Column(Modifier.fillMaxSize().padding(bottom = LocalTabsHeight.current), Arrangement.spacedBy(20.dp, Alignment.CenterVertically), Alignment.CenterHorizontally) {
-                    Box(Modifier.size(260.dp).border(3.dp, Color.White, RoundedCornerShape(24.dp)))
+                    Box(Modifier.size(260.dp).border(3.dp, Color.White, corner(24.dp)))
                     Text(
-                        "Point at the attendance code on the screen", Modifier.clip(RoundedCornerShape(12.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 8.dp),
+                        "Point at the attendance code on the screen", Modifier.clip(corner(12.dp)).background(Color.Black.copy(alpha = 0.55f)).padding(horizontal = 14.dp, vertical = 8.dp),
                         color = Color.White, style = MaterialTheme.typography.bodyMedium, textAlign = TextAlign.Center,
                     )
                 }

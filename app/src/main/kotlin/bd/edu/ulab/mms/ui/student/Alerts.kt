@@ -27,6 +27,7 @@ import androidx.core.net.toUri
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.NotificationWorker
+import bd.edu.ulab.mms.data.studentRoute
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.MarkNotificationsReadMutation
 import bd.edu.ulab.mms.graphql.MyNotificationsQuery
@@ -42,7 +43,7 @@ import bd.edu.ulab.mms.ui.moment
 import bd.edu.ulab.mms.ui.rememberLoaded
 
 @Composable
-fun AlertsPage(back: () -> Unit, onRead: () -> Unit) = Page("Updates", back) { m ->
+fun AlertsPage(back: () -> Unit, open: (String) -> Unit, onRead: () -> Unit) = Page("Updates", back) { m ->
     val context = LocalContext.current
     val app = App.of(context)
     val notes = rememberLoaded("alerts") { it.query(MyNotificationsQuery()).myNotifications }
@@ -66,7 +67,7 @@ fun AlertsPage(back: () -> Unit, onRead: () -> Unit) = Page("Updates", back) { m
             if (d.items.isEmpty()) item { Empty(Icons.Outlined.Notifications, "Nothing yet", "New marks, quick exams and deadlines show up here.") }
             items(d.items.size, { d.items[it].notificationFields.id }) { i ->
                 val n = d.items[i].notificationFields
-                Block(onClick = n.path?.let { path -> { openInBrowser(context, "${app.session.server}$path".toUri()) } }) {
+                Block(onClick = n.path?.let { path -> { val to = studentRoute(path); if (to != null) open(to) else openInBrowser(context, "${app.session.server}$path".toUri()) } }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                         if (n.read) IconSpot(Icons.Outlined.Notifications, MaterialTheme.colorScheme.surfaceContainerHighest, MaterialTheme.colorScheme.onSurfaceVariant, 40) else IconSpot(Icons.Filled.Notifications, size = 40)
                         Column(Modifier.weight(1f), Arrangement.spacedBy(4.dp)) {

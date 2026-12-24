@@ -27,7 +27,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
 import androidx.compose.material3.Icon
@@ -37,6 +36,14 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.foundation.layout.imePadding
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -66,6 +73,9 @@ fun NavController.toTab(route: String) = navigate(route) {
 
 private val BAR = 68.dp
 
+/** Says in passing that something worked, at the bottom of the screen. */
+val LocalSay = staticCompositionLocalOf<(String) -> Unit> { {} }
+
 /** The main pages, with the tabs floating over them; the pages under them have the whole screen. */
 @Composable
 fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(), actions: @Composable RowScope.() -> Unit = {}, pages: NavGraphBuilder.() -> Unit) {
@@ -73,8 +83,11 @@ fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(),
     val at = entry?.destination?.route
     val onTab = at == null || tabs.any { it.route == at }
     val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
+    val said = remember { SnackbarHostState() }
+    val scope = rememberCoroutineScope()
+    val say: (String) -> Unit = { text -> scope.launch { said.currentSnackbarData?.dismiss(); said.showSnackbar(text) } }
     Box(Modifier.fillMaxSize()) {
-        CompositionLocalProvider(LocalBarActions provides actions) {
+        CompositionLocalProvider(LocalBarActions provides actions, LocalSay provides say) {
             NavHost(
                 nav, startDestination = tabs.first().route,
                 enterTransition = { fadeIn(tween(220)) + if (targetState.isTab(tabs)) EnterTransition.None else slideInHorizontally(tween(320, easing = Glide)) { it / 4 } },
@@ -83,10 +96,11 @@ fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(),
                 popExitTransition = { fadeOut(tween(180)) + slideOutHorizontally(tween(320, easing = Glide)) { it / 4 } },
             ) { pages() }
         }
+        SnackbarHost(said, Modifier.align(Alignment.BottomCenter).padding(bottom = below + if (onTab) BAR + 12.dp else 8.dp).imePadding()) { Snackbar(it, shape = corner(14.dp)) }
         AnimatedVisibility(onTab, Modifier.align(Alignment.BottomCenter), enter = fadeIn(tween(200)), exit = fadeOut(tween(120))) {
             Surface(
                 Modifier.padding(start = 12.dp, end = 12.dp, bottom = below + 8.dp).widthIn(max = 560.dp).fillMaxWidth().height(BAR),
-                shape = RoundedCornerShape(22.dp), color = if (MaterialTheme.colorScheme.isDark) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerLow,
+                shape = corner(22.dp), color = if (MaterialTheme.colorScheme.isDark) MaterialTheme.colorScheme.surfaceContainerLowest else MaterialTheme.colorScheme.surfaceContainerHigh, contentColor = MaterialTheme.colorScheme.onSurface,
                 border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant), shadowElevation = 10.dp,
             ) {
                 Row(Modifier.padding(6.dp).selectableGroup()) { tabs.forEach { t -> TabButton(t, at == t.route, Modifier.weight(1f)) { nav.toTab(t.route) } } }
@@ -110,7 +124,7 @@ private val Glide = CubicBezierEasing(0.32f, 0.72f, 0f, 1f)
 private fun TabButton(t: Tab, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val color = if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
     Column(
-        modifier.fillMaxHeight().clip(RoundedCornerShape(16.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).selectable(on, role = Role.Tab, onClick = onClick),
+        modifier.fillMaxHeight().clip(corner(16.dp)).background(if (on) MaterialTheme.colorScheme.primaryContainer else Color.Transparent).selectable(on, role = Role.Tab, onClick = onClick),
         Arrangement.spacedBy(2.dp, Alignment.CenterVertically), Alignment.CenterHorizontally,
     ) {
         BadgedBox(badge = { if (t.badge > 0) Badge { Text(if (t.badge > 99) "99+" else "${t.badge}") } }) { Icon(if (on) t.here else t.icon, null, Modifier.size(24.dp), tint = color) }

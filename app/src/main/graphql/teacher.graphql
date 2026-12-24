@@ -1,9 +1,7 @@
 query Courses { courses { id code name section term type finished studentCount classTime openClass { id present late } } }
 
-query Attention { attention { id kind where text action courseId path } }
-
 query CourseOverview($id: ID!) {
-  course(id: $id) { id code name section term studentCount classes { ...ClassSummary } exams { id markedCount } summary { average } }
+  course(id: $id) { id code name section term studentCount finished archived classTime classRoom classes { ...ClassSummary } exams { id markedCount } summary { average } }
 }
 
 query CourseClasses($id: ID!) {
@@ -28,7 +26,7 @@ query CourseStudents($id: ID!) {
 }
 
 query CourseExams($id: ID!) {
-  course(id: $id) { id studentCount exams { id name category outOf weight weightShared cos markedCount average onlyOnWebsite } }
+  course(id: $id) { id studentCount exams { id name category outOf weight weightShared cos markedCount average onlyOnWebsite inProject } }
 }
 
 query ExamMarks($courseId: ID!, $examId: ID!) {
@@ -81,6 +79,6 @@ fragment ClassRecords on ClassDay {
 }
 
 fragment ExamMarksFields on Exam {
-  id name outOf weight weightShared cos markedCount average onlyOnWebsite
-  marks { student { ...StudentFields } mark coMarks nonCoMark }
+  id name outOf weight weightShared cos markedCount average onlyOnWebsite questions
+  marks { student { ...StudentFields } mark coMarks nonCoMark questionMarks }
 }

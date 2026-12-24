@@ -14,12 +14,12 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
+import bd.edu.ulab.mms.ui.corner
 import bd.edu.ulab.mms.ui.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -91,6 +91,8 @@ fun CodePage(courseId: String, back: () -> Unit) {
                 // Every few seconds for the count, and right as a live code changes.
                 val wait = try {
                     val c = api.query(CheckInCodeQuery(courseId)).course
+                    // The pages under this one show the count too, so they look again when it has moved.
+                    if (course != null && c?.openClass != course?.openClass) api.changes.incrementAndGet()
                     course = c
                     error = if (c == null) "This course was not found." else null
                     minOf(5_000, (c?.checkInCode?.msLeft ?: 5_000) + 150)
@@ -122,7 +124,7 @@ fun CodePage(courseId: String, back: () -> Unit) {
                 c.openClass == null || url == null -> Text("No class is open.", style = MaterialTheme.typography.titleLarge)
                 else -> {
                     val image = remember(url) { qr(url).asImageBitmap() }
-                    Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(16.dp)).background(Color.White)) {
+                    Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(1f).clip(corner(16.dp)).background(Color.White)) {
                         Image(image, "Attendance code", Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
                     }
                     Text("${c.openClass.present + c.openClass.late} of ${c.studentCount} checked in", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)

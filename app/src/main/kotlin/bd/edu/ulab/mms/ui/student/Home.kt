@@ -52,6 +52,7 @@ import bd.edu.ulab.mms.ui.Quiet
 import bd.edu.ulab.mms.ui.Tag
 import bd.edu.ulab.mms.ui.Tile
 import bd.edu.ulab.mms.ui.Tiles
+import bd.edu.ulab.mms.ui.UpdateBanner
 import bd.edu.ulab.mms.ui.count
 import bd.edu.ulab.mms.ui.firstName
 import bd.edu.ulab.mms.ui.moment
@@ -86,9 +87,10 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
                         { Tile(Icons.Outlined.School, if (group != null) "Active" else if (d.myCapstone.isEmpty()) "Not enrolled" else "Finished", "Capstone", it) { toTab("capstone") } },
                     )
                 }
+                item { UpdateBanner() }
                 item { Items(Item(Icons.Outlined.QrCodeScanner, "Check in to class", "Scan the code your teacher is showing") { toTab("checkin") }) }
                 if (soon.isNotEmpty()) item { Heading("Needs your attention") }
-                items(soon.size) { QuickExamCard(soon[it]) }
+                items(soon.size) { QuickExamCard(soon[it], open) }
                 item { Heading("This semester") }
                 if (now.isEmpty()) item { Empty(Icons.AutoMirrored.Outlined.MenuBook, "No courses this semester", "They show up here when your teacher adds you.") }
                 items(now.size, { now[it].id }) { CourseCard(now[it], open) }
@@ -127,10 +129,8 @@ private fun CourseCard(c: StudentHomeQuery.MyCourse, open: (String) -> Unit) = B
 }
 
 @Composable
-fun QuickExamCard(e: QuickExamFields) {
-    val context = LocalContext.current
-    val server = App.of(context).session.server
-    val openExam = { openInBrowser(context, "$server${e.path}".toUri()) }
+fun QuickExamCard(e: QuickExamFields, open: (String) -> Unit) {
+    val openExam = { open("exam/${e.id}") }
     val ready = e.state == QuickExamState.OPEN || e.state == QuickExamState.IN_PROGRESS
     Block(onClick = openExam, color = if (ready) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -151,21 +151,20 @@ fun QuickExamCard(e: QuickExamFields) {
         if (e.state == QuickExamState.UPCOMING) e.opensAt?.let { Quiet("Opens ${moment(it)}") }
         if (ready) e.closesAt?.let { Quiet("Closes ${moment(it)}") }
         e.score?.let { Text("Your score: ${number(it)} of ${number(e.outOf ?: 0.0)}${if (e.pending > 0) " (${count(e.pending, "answer")} still to be marked)" else ""}") }
-        // The exam page keeps its own timer and rules, so it stays on the website.
-        if (ready) Button(onClick = openExam) { Text(if (e.state == QuickExamState.OPEN) "Start in the browser" else "Continue in the browser") }
+        if (ready) Button(onClick = openExam) { Text(if (e.state == QuickExamState.OPEN) "Start" else "Continue") }
     }
 }
 
 @Composable
-fun QuickExamsPage() = Page("Quick exams", null) { m ->
+fun QuickExamsPage(open: (String) -> Unit) = Page("Quick exams", null) { m ->
     val home = rememberLoaded("home") { it.query(StudentHomeQuery()) }
     LoadedPage(home, m) { d ->
         val (now, before) = d.myQuickExams.map { it.quickExamFields }.partition { it.canStart() || it.state == QuickExamState.UPCOMING }
         CardList {
             if (now.isEmpty() && before.isEmpty()) item { Empty(Icons.Outlined.Bolt, "No quick exams", "When a teacher opens one for you, it shows up here.") }
-            items(now.size, { now[it].id }) { QuickExamCard(now[it]) }
+            items(now.size, { now[it].id }) { QuickExamCard(now[it], open) }
             if (before.isNotEmpty()) item { Heading("Earlier") }
-            items(before.size, { before[it].id }) { QuickExamCard(before[it]) }
+            items(before.size, { before[it].id }) { QuickExamCard(before[it], open) }
         }
     }
 }

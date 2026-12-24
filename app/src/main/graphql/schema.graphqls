@@ -14,6 +14,10 @@ type Query {
   myCourse(id: ID!): MyCourse
   myCapstone: [MyCapstone!]!
   myQuickExams: [MyQuickExam!]!
+
+  """Student: one exam, and their paper once they have started."""
+  myQuickExam(id: ID!): MySitting!
+  myPeerReview(groupId: ID!): PeerReview!
   myNotifications(limit: Int = 30): MyNotifications!
 
   """Student: what checking in to a class will ask for."""
@@ -29,6 +33,21 @@ type Query {
   """Teacher: the groups they supervise or evaluate."""
   capstoneGroups: [CapstoneGroup!]!
   capstoneGroup(id: ID!): CapstoneGroup
+
+  """Teacher: the shared files. Without an id: the top folder."""
+  resources(folderId: ID): ResourceFolder!
+
+  """Teacher: what the site emailed for them, newest first, 50 to a page."""
+  sentMail(page: Int = 1): SentMail!
+
+  """Teacher: what a quick exam's questions read as, before saving."""
+  quickPaperCheck(paper: QuickPaperInput!): QuickPaperText!
+
+  """Teacher: what a practical question can be about."""
+  practicalTopics: [PracticalTopic!]!
+
+  """Teacher: what to ask a chatbot for, so that its answer can be pasted."""
+  quickExamPrompt(topic: String!, choice: Int = 10, short: Int = 0, written: Int = 0, code: Int = 0, language: String, sets: Int = 1): String!
 }
 
 type Mutation {
@@ -61,6 +80,114 @@ type Mutation {
   """Teacher: the whole class at once, replacing what is there."""
   setAttendanceForAll(courseId: ID!, classId: ID!, status: AttendanceStatus!): ClassDay!
   saveMarks(courseId: ID!, examId: ID!, marks: [MarkInput!]!): SavedMarks!
+
+  """Teacher: a new course with its usual exams."""
+  addCourse(course: NewCourseInput!): Course!
+
+  """Teacher: what is left out stays as it is."""
+  updateCourse(courseId: ID!, settings: CourseSettingsInput!): Course!
+  setCourseState(courseId: ID!, state: CourseState!): Course!
+  addExam(courseId: ID!, exam: NewExamInput!): Course!
+  updateExam(courseId: ID!, examId: ID!, exam: ExamInput!): Course!
+
+  """Teacher: only an exam nobody has a mark in."""
+  deleteExam(courseId: ID!, examId: ID!): Course!
+  addStudents(courseId: ID!, students: [NewStudentInput!]!): AddedStudents!
+  updateStudent(courseId: ID!, studentRecordId: ID!, student: StudentInput!): CourseStudent!
+
+  """
+  Teacher: only a student with no marks - one who left is withdrawn instead.
+  """
+  removeStudent(courseId: ID!, studentRecordId: ID!): Boolean!
+
+  """
+  Teacher: tells every student who has marks that they are up. Returns how many.
+  """
+  announceMarks(courseId: ID!): Int!
+  arrangeProject(courseId: ID!, change: ProjectChange!): ProjectBoard!
+
+  """
+  Teacher: levels for an exam with a rubric, else a mark - for the group, or for each member.
+  """
+  scoreProject(courseId: ID!, examId: ID!, groupId: ID!, score: ProjectScoreInput!): ProjectBoard!
+  quickExamAction(courseId: ID!, quickExamId: ID!, action: QuickExamAction!): QuickExam!
+
+  """
+  Teacher: one written answer. Without marks: back to the automatic mark.
+  """
+  markQuickAnswer(courseId: ID!, quickExamId: ID!, studentRecordId: ID!, position: Int!, marks: Float, feedback: String): QuickPaper!
+
+  """
+  Teacher: their own marks for one part, as the group's supervisor or evaluator.
+  """
+  saveCapstoneMarks(groupId: ID!, part: String!, marks: [CapstoneMarkInput!]!): SavedCapstoneMarks!
+
+  """Supervisor: students get the feedback in one email."""
+  reviewJournal(groupId: ID!, entryIds: [ID!]!, satisfied: Boolean!, feedback: String = ""): CapstoneGroup!
+
+  """Supervisor: a week that was never written."""
+  closeMissedWeek(groupId: ID!, memberId: ID!, week: Int!, feedback: String = ""): CapstoneGroup!
+
+  """
+  Supervisor: emails the group a reminder to write. Returns how many were sent.
+  """
+  remindJournal(groupId: ID!): Int!
+
+  """Teacher: the name and designation the website and printed forms show."""
+  updateMe(name: String, designation: String): Me!
+
+  """Student: their project group, while groups are being formed."""
+  myProjectGroup(courseId: ID!, action: MyProjectAction!, groupId: ID, title: String): MyCourse!
+
+  """Student: the title of their capstone project."""
+  renameCapstone(groupId: ID!, title: String!): MyCapstone!
+
+  """
+  Student: deals their paper and starts the clock; again: the same paper.
+  """
+  startMyQuickExam(id: ID!): MySitting!
+
+  """Student: CONFLICT means the paper is in already or the time is up."""
+  answerMyQuickExam(id: ID!, position: Int!, answer: ExamAnswerInput): Boolean!
+
+  """
+  Student: left the exam, or came back to it. The teacher sees how often and how long.
+  """
+  leftMyQuickExam(id: ID!, back: Boolean!): Boolean!
+  submitMyQuickExam(id: ID!): MySitting!
+
+  """Student: draws the form, which then stays the same."""
+  startMyPeerReview(groupId: ID!): PeerReview!
+
+  """Student: final."""
+  sendMyPeerReview(groupId: ID!, answers: [PeerAnswerInput!]!): PeerReview!
+
+  """Teacher: a new draft without an id. Publishing is quickExamAction."""
+  saveQuickExam(courseId: ID!, quickExamId: ID, exam: QuickExamInput!): QuickExam!
+
+  """Teacher: only one that nobody has started."""
+  deleteQuickExam(courseId: ID!, quickExamId: ID!): Boolean!
+
+  """
+  Teacher: which POs each CO counts towards - or the department's own again.
+  """
+  saveCoPoMapping(courseId: ID!, rows: [CoPoRowInput!], department: Boolean = false): Course!
+
+  """Teacher: the most each CO can get in one exam."""
+  saveCoMaximums(courseId: ID!, examId: ID!, maximums: [Float!]!): Course!
+
+  """
+  Teacher: a picture as a data: address; without one, the signature is removed.
+  """
+  saveSignature(image: String): Me!
+
+  """Teacher: when they are emailed about their capstone groups' journals."""
+  saveJournalEmails(when: JournalEmails!): Me!
+
+  """
+  Either: how the website and the app look, as in Settings -> Appearance. What isn't known becomes the standard.
+  """
+  saveAppearance(appearance: AppearanceInput!): Appearance!
 }
 
 type AppInfo {
@@ -91,7 +218,54 @@ type Me {
 
   """A student's university ID."""
   studentId: String
+
+  """A teacher's, as printed under their name."""
+  designation: String
+
+  """A teacher's own signature as a data: address, for what they print."""
+  signature: String
+
+  """A teacher's."""
+  journalEmails: JournalEmails
+
+  """The look they chose, the same on the website and in the app."""
+  appearance: Appearance!
   phones: [Phone!]!
+}
+
+"""Ids as in the website's lib/appearance.ts."""
+type Appearance {
+  palette: String!
+
+  """0-359, for the palette custom."""
+  hue: Int
+  design: String!
+  icons: String!
+  wallpaper: String!
+  glass: Boolean!
+
+  """
+  The design that shows: an admin can switch one on for everyone, or take one out.
+  """
+  shownDesign: String!
+
+  """The designs there are to choose from."""
+  designs: [String!]!
+}
+
+input AppearanceInput {
+  palette: String!
+  hue: Int
+  design: String!
+  icons: String!
+  wallpaper: String!
+  glass: Boolean!
+}
+
+enum JournalEmails {
+  EACH
+  GROUP
+  OFF
 }
 
 type Phone {
@@ -222,6 +396,26 @@ type MyProject {
   groupNumber: Int
   title: String
   members: [Person!]!
+  groupId: ID
+  maxMembers: Int!
+
+  """Every group, to join one while they are being formed."""
+  groups: [MyProjectGroup!]!
+}
+
+type MyProjectGroup {
+  id: ID!
+  number: Int!
+  title: String
+  members: [Person!]!
+  full: Boolean!
+}
+
+enum MyProjectAction {
+  CREATE
+  JOIN
+  LEAVE
+  TITLE
 }
 
 type Person {
@@ -241,7 +435,16 @@ type MyCapstone {
 
   """Null until the coordinator shows grades."""
   result: MyCapstoneResult
+
+  """Open: waiting for this student, on the website."""
+  peerReview: PeerReviewState!
   journal: [JournalWeek!]!
+}
+
+enum PeerReviewState {
+  NONE
+  OPEN
+  SENT
 }
 
 type MyCapstoneResult {
@@ -307,8 +510,246 @@ type MyQuickExam {
   """Answers still to be marked by the teacher."""
   pending: Int!
 
-  """Taken in the browser."""
+  """The page on the site."""
   path: String!
+}
+
+"""
+Words, and the same as HTML when they hold maths, a table, code or a list.
+"""
+type RichText {
+  text: String!
+  html: String
+}
+
+enum QuestionKind {
+  CHOICE
+  SHORT
+  WRITTEN
+  CODE
+  PRACTICAL
+}
+
+enum ExamWindow {
+  UPCOMING
+  OPEN
+  CLOSED
+}
+
+type MySitting {
+  id: ID!
+  title: String!
+  course: String!
+  instructions: RichText
+  questions: Int!
+
+  """In marks; null when it is only right or wrong."""
+  outOf: Float
+
+  """This student's own limit, extra time included."""
+  minutes: Int!
+  extraMinutes: Int!
+  opensAt: DateTime
+  closesAt: DateTime
+  availability: ExamWindow!
+
+  """Leaving the exam screen is recorded."""
+  staysOpen: Boolean!
+
+  """The screen says it is an exam, to anyone a photo of it is shown to."""
+  guarded: Boolean!
+
+  """The score is not a mark."""
+  practice: Boolean!
+
+  """Has answers to write."""
+  written: Boolean!
+  studentId: String!
+  paper: MyPaper
+}
+
+type MyPaper {
+  serverNow: DateTime!
+  startedAt: DateTime!
+  deadline: DateTime!
+  submitted: Boolean!
+  timeRanOut: Boolean!
+
+  """Why, when the teacher cancelled it."""
+  cancelled: String
+  timesAway: Int!
+  secondsAway: Int!
+
+  """Away right now, as far as the server knows."""
+  awaySince: DateTime
+
+  """In marks rather than right out of so many."""
+  marksShown: Boolean!
+  score: Float
+  outOf: Float
+  pending: Int!
+
+  """The right answers come when the exam closes."""
+  reviewLater: Boolean!
+  questions: [MyQuestion!]!
+}
+
+type MyQuestion {
+  position: Int!
+  type: QuestionKind!
+  text: RichText!
+  points: Float!
+
+  """Code: null lets the student choose."""
+  language: String
+  options: [RichText!]!
+  practical: Practical
+  answer: ExamAnswer
+  review: AnswerReview
+}
+
+type Practical {
+  language: String!
+  prompt: RichText!
+  starter: String!
+  tables: [PracticalTable!]!
+  examples: [PracticalExample!]!
+
+  """JSON for the website's code runner."""
+  run: String!
+}
+
+type PracticalTable {
+  name: String!
+  columns: [String!]!
+  rows: [[String]!]!
+}
+
+type PracticalExample {
+  call: String!
+  expected: String!
+}
+
+type ExamAnswer {
+  choice: Int
+  text: String
+  code: String
+  language: String
+  blocks: [AnswerBlock!]
+}
+
+"""
+Text, a picture, or (kept) formatting made on the website, which goes back as it came.
+"""
+type AnswerBlock {
+  text: String
+
+  """GET /api/app/files?file=exam-picture&id=..."""
+  picture: ID
+  kept: String
+}
+
+input AnswerBlockInput {
+  text: String
+  picture: ID
+  kept: String
+}
+
+input ExamAnswerInput {
+  choice: Int
+  text: String
+  code: String
+  language: String
+  blocks: [AnswerBlockInput!]
+
+  """How often they pasted, and how many characters."""
+  pastes: Int
+  pasted: Int
+}
+
+type AnswerReview {
+  """Null: not a right-or-wrong question, or left empty."""
+  right: Boolean
+  rightChoice: Int
+
+  """The question was dropped, so everyone has its marks."""
+  everyone: Boolean!
+  points: Float!
+  outOf: Float!
+  pending: Boolean!
+  feedback: String
+  comments: [AnswerNote!]!
+  modelAnswer: RichText
+  accepted: [String!]!
+}
+
+type AnswerNote {
+  about: String!
+  text: String!
+  minus: Float
+}
+
+type PeerReview {
+  groupId: ID!
+  state: PeerReviewState!
+  started: Boolean!
+  closes: Day
+  teammates: Int!
+
+  """How often 'about the same' may be chosen."""
+  sameAtMost: Int!
+  questions: [PeerQuestion!]!
+}
+
+enum PeerQuestionKind {
+  ORDER
+  PICK
+  COMPARE
+  SPLIT
+  DESCRIBE
+}
+
+type PeerQuestion {
+  key: ID!
+  kind: PeerQuestionKind!
+  text: String!
+  people: [PeerPerson!]!
+  options: [PeerOption!]!
+
+  """SPLIT: what the amounts add up to."""
+  total: Float
+  unit: String
+  withYourself: Boolean!
+  sameCounts: Boolean!
+
+  """PICK: 'nobody' rather than 'about equal'."""
+  nobody: Boolean!
+}
+
+type PeerPerson {
+  id: ID!
+  name: String!
+}
+
+type PeerOption {
+  index: Int!
+  text: String!
+}
+
+"""
+One of them. pick: a person's id, or none (PICK) or same (COMPARE). split: ids, and self.
+"""
+input PeerAnswerInput {
+  key: ID!
+  order: [ID!]
+  pick: ID
+  option: Int
+  split: [PeerAmountInput!]
+}
+
+input PeerAmountInput {
+  id: ID!
+  amount: Float!
 }
 
 enum QuickExamState {
@@ -397,6 +838,623 @@ type Course {
   """Newest first."""
   classes: [ClassDay!]!
   class(id: ID!): ClassDay
+
+  """Weekday names, like Monday."""
+  classDays: [String!]!
+  classRoom: String
+  settings: CourseSettings!
+  weights: WeightPlan!
+  coPo: CoPo!
+  project: ProjectBoard!
+  quickExams: [QuickExam!]!
+  quickExam(id: ID!): QuickExam
+  files: [CourseFile!]!
+}
+
+type CourseSettings {
+  semester: String!
+  year: Int!
+  quizWeight: Float!
+  quizCounts: String!
+
+  """Only the best this many count; 0 = all."""
+  quizBestOf: Int!
+  assignmentWeight: Float!
+  assignmentCounts: String!
+  assignmentBestOf: Int!
+  projectWeight: Float!
+  gradesShown: GradesShown!
+  finalMarksShown: Boolean!
+
+  """The course's second (new) code; null when it has none."""
+  secondCode: String
+}
+
+"""What students see of their grade."""
+enum GradesShown {
+  HIDDEN
+  ESTIMATE
+  FINAL
+}
+
+enum CourseState {
+  RUNNING
+  FINISHED
+  ARCHIVED
+  RESTORED
+}
+
+input NewCourseInput {
+  name: String!
+  code: String!
+  section: String!
+
+  """Spring, Summer or Fall."""
+  semester: String!
+  year: Int!
+  type: CourseType!
+  classTime: String
+  classRoom: String
+  classDays: [String!]
+}
+
+input CourseSettingsInput {
+  name: String
+  code: String
+  section: String
+  semester: String
+  year: Int
+  classTime: String
+  classRoom: String
+  classDays: [String!]
+  quizWeight: Float
+
+  """average or best"""
+  quizCounts: String
+  quizBestOf: Int
+  assignmentWeight: Float
+
+  """average, best or sum"""
+  assignmentCounts: String
+  assignmentBestOf: Int
+  projectWeight: Float
+  gradesShown: GradesShown
+  finalMarksShown: Boolean
+}
+
+"""Every part of the grade once, and whether they make 100."""
+type WeightPlan {
+  total: Float!
+  parts: [WeightPart!]!
+  problems: [String!]!
+}
+
+type WeightPart {
+  name: String!
+  weight: Float!
+
+  """A group such as quizzes: how many are in it."""
+  items: Int
+}
+
+enum ExamKind {
+  QUIZ
+  ASSIGNMENT
+  MIDTERM
+  FINAL
+  PROJECT
+  PRESENTATION
+  ATTENDANCE
+  CLASSWORK
+  OTHER
+}
+
+input NewExamInput {
+  kind: ExamKind!
+
+  """Left out: the usual name, like Quiz 3."""
+  name: String
+  outOf: Float!
+
+  """
+  For the first quiz, assignment or project: its group's weight. Not for later ones, which share it.
+  """
+  weight: Float
+  cos: Int
+
+  """Marked question by question: how many."""
+  questions: Int
+}
+
+input ExamInput {
+  name: String
+  outOf: Float
+  weight: Float
+  cos: Int
+  questions: Int
+}
+
+input NewStudentInput {
+  studentId: String!
+  name: String!
+}
+
+type AddedStudents {
+  added: Int!
+
+  """Who wasn't, and why."""
+  refused: [String!]!
+}
+
+enum StudentStatus {
+  ENROLLED
+  WITHDRAWN
+  INCOMPLETE
+}
+
+input StudentInput {
+  studentId: String
+  name: String
+  probation: Boolean
+  status: StudentStatus
+}
+
+type CoPo {
+  """Attained from this many percent."""
+  threshold: Int!
+  students: Int!
+
+  """The exams whose CO marks count."""
+  exams: [String!]!
+  cos: [Outcome!]!
+  pos: [Outcome!]!
+  mapping: [CoMapping!]!
+  results: [CoPoStudent!]!
+
+  """False: the department sets the mapping."""
+  canEdit: Boolean!
+
+  """There is a department mapping to go back to."""
+  department: Boolean!
+
+  """Each exam with COs."""
+  maximums: [CoMaximums!]!
+}
+
+type Outcome {
+  name: String!
+
+  """Of the class, 0 to 100."""
+  average: Float!
+  attained: Int!
+}
+
+type CoMapping {
+  co: String!
+  pos: [String!]!
+}
+
+type CoMaximums {
+  examId: ID!
+  name: String!
+  outOf: Float!
+
+  """One for each of its COs; 0 while not set."""
+  maximums: [Float!]!
+}
+
+"""Numbers from 1."""
+input CoPoRowInput {
+  co: Int!
+  pos: [Int!]!
+}
+
+type CoPoStudent {
+  student: StudentRef!
+
+  """One for each of the course's COs."""
+  percents: [Float!]!
+}
+
+type ProjectBoard {
+  started: Boolean!
+
+  """Students can join and change groups."""
+  open: Boolean!
+  maxMembers: Int!
+
+  """Where students form their groups."""
+  link: String!
+  exams: [ProjectExam!]!
+  groups: [ProjectGroup!]!
+  ungrouped: [StudentRef!]!
+}
+
+type ProjectExam {
+  id: ID!
+  name: String!
+  outOf: Float!
+
+  """Null: marked with a number."""
+  rubric: [Criterion!]
+}
+
+type Criterion {
+  name: String!
+  levels: [Level!]!
+}
+
+type Level {
+  value: Int!
+  text: String!
+}
+
+type ProjectGroup {
+  id: ID!
+  number: Int!
+  title: String!
+  members: [StudentRef!]!
+  scores: [ProjectScore!]!
+}
+
+type ProjectScore {
+  examId: ID!
+
+  """Null while unscored, or scored member by member."""
+  levels: [Int!]
+  mark: Float
+  note: String
+
+  """What each member got."""
+  members: [ProjectMemberScore!]!
+}
+
+type ProjectMemberScore {
+  recordId: ID!
+  mark: Float
+
+  """Scored on their own."""
+  levels: [Int!]
+}
+
+enum ProjectAction {
+  OPEN
+  CLOSE
+  ADD_GROUP
+  DELETE_GROUP
+  MOVE
+  TITLE
+  SOLO_FOR_UNGROUPED
+  MAX_MEMBERS
+}
+
+input ProjectChange {
+  action: ProjectAction!
+
+  """The group; for MOVE where to, or left out: no group."""
+  groupId: ID
+
+  """MOVE: into a new group."""
+  newGroup: Boolean = false
+  studentRecordId: ID
+  title: String
+  maxMembers: Int
+}
+
+input ProjectScoreInput {
+  levels: [Int!]
+  mark: Float
+  members: [ProjectMemberInput!]
+  note: String
+}
+
+input ProjectMemberInput {
+  recordId: ID!
+  levels: [Int!]
+  mark: Float
+}
+
+type QuickExam {
+  id: ID!
+  title: String!
+  status: QuickExamStatus!
+
+  """In words the site uses: open, scheduled, closed..."""
+  availability: String!
+  questions: Int!
+  outOf: Float!
+  minutes: Int!
+  opensAt: DateTime
+  closesAt: DateTime
+  marksColumn: String
+  started: Int!
+  submitted: Int!
+  toMark: Int!
+  papers: [QuickPaperRow!]!
+  questionResults: [QuickQuestion!]!
+  paper(studentRecordId: ID!): QuickPaper
+  setup: QuickExamSetup!
+}
+
+"""Everything the exam is made with."""
+type QuickExamSetup {
+  title: String!
+  instructions: String!
+  paper: QuickPaperText!
+  minutes: Int!
+  opensAt: DateTime
+  closesAt: DateTime
+  shuffleQuestions: Boolean!
+  shuffleOptions: Boolean!
+
+  """Leaving the exam screen is recorded."""
+  staysOpen: Boolean!
+  guarded: Boolean!
+
+  """Taking it counts as being in class that day."""
+  countsAttendance: Boolean!
+  practice: Boolean!
+  trustAutoMarks: Boolean!
+
+  """Record ids; null = everyone."""
+  onlyFor: [ID!]
+  extraTime: [ExtraTime!]!
+  examId: ID
+
+  """A marks column to be made when it is published."""
+  newColumn: String
+  newColumnOutOf: Float
+
+  """Someone has started: the questions stay as they are."""
+  locked: Boolean!
+
+  """What still stops a draft being published."""
+  problems: [String!]!
+}
+
+type ExtraTime {
+  studentRecordId: ID!
+  minutes: Int!
+}
+
+input ExtraTimeInput {
+  studentRecordId: ID!
+  minutes: Int!
+}
+
+"""The questions as text and as cards."""
+type QuickPaperText {
+  text: String!
+  sets: [QuickSet!]!
+  problems: [String!]!
+  questions: Int!
+  outOf: Float!
+}
+
+type QuickSet {
+  name: String!
+  questions: [QuickCard!]!
+}
+
+type QuickCard {
+  type: QuestionKind!
+  text: String!
+  points: Float!
+  options: [String!]!
+
+  """Which option is right, from 0."""
+  right: Int
+  accepted: [String!]!
+  keyPoints: [QuickKeyPoint!]!
+  modelAnswer: String!
+  language: String
+  checks: [String!]!
+  avoid: [String!]!
+  topic: String
+  problems: [String!]!
+  notes: [String!]!
+}
+
+type QuickKeyPoint {
+  """Other ways to say it after a |."""
+  text: String!
+  points: Float!
+}
+
+"""Either."""
+input QuickPaperInput {
+  text: String
+  sets: [QuickSetInput!]
+}
+
+input QuickSetInput {
+  name: String!
+  questions: [QuickCardInput!]!
+}
+
+input QuickCardInput {
+  type: QuestionKind!
+  text: String!
+  points: Float!
+  options: [String!]
+  right: Int
+  accepted: [String!]
+  keyPoints: [QuickKeyPointInput!]
+  modelAnswer: String
+  language: String
+  checks: [String!]
+  avoid: [String!]
+  topic: String
+}
+
+input QuickKeyPointInput {
+  text: String!
+  points: Float!
+}
+
+"""
+What is left out stays as it is; opensAt and closesAt sent as null mean no limit.
+"""
+input QuickExamInput {
+  title: String
+  instructions: String
+  paper: QuickPaperInput
+  minutes: Int
+  opensAt: DateTime
+  closesAt: DateTime
+  shuffleQuestions: Boolean
+  shuffleOptions: Boolean
+  staysOpen: Boolean
+  guarded: Boolean
+  countsAttendance: Boolean
+  practice: Boolean
+  trustAutoMarks: Boolean
+  everyone: Boolean
+  onlyFor: [ID!]
+  extraTime: [ExtraTimeInput!]
+  examId: ID
+  newColumn: String
+  newColumnOutOf: Float
+}
+
+type PracticalTopic {
+  language: String!
+  topic: String!
+  title: String!
+  level: String!
+}
+
+enum QuickExamStatus {
+  DRAFT
+  PUBLISHED
+  CLOSED
+}
+
+enum QuickExamAction {
+  PUBLISH
+  CLOSE
+  REOPEN
+  UNPUBLISH
+  REMIND
+  ACCEPT_AUTO_MARKS
+}
+
+type QuickPaperRow {
+  student: StudentRef!
+
+  """not started, in progress, time up, submitted or cancelled"""
+  state: String!
+  score: Float
+  outOf: Float!
+  toMark: Int!
+
+  """Times they left the exam page."""
+  warnings: Int!
+}
+
+type QuickQuestion {
+  set: String!
+  number: Int!
+  text: String!
+
+  """The same with its maths, tables and code."""
+  shown: RichText!
+  answered: Int!
+  right: Int!
+  toMark: Int!
+  written: Boolean!
+}
+
+type QuickPaper {
+  student: StudentRef!
+  submitted: Boolean!
+  score: Float!
+  outOf: Float!
+  toMark: Int!
+  answers: [QuickAnswer!]!
+}
+
+type QuickAnswer {
+  position: Int!
+  question: String!
+
+  """The question, answer and key again, with their maths, tables and code."""
+  shownQuestion: RichText!
+  shownAnswer: RichText
+  shownKey: RichText
+
+  """mcq, short, written, code..."""
+  type: String!
+  outOf: Float!
+  answer: String
+
+  """In a written answer: GET /api/app/files?file=exam-picture&id=..."""
+  pictures: [ID!]!
+
+  """Multiple choice: the right one. Else what the teacher's key says."""
+  key: String
+  points: Float
+  pending: Boolean!
+
+  """Given by the teacher rather than automatically."""
+  byTeacher: Boolean!
+  feedback: String
+}
+
+type CourseFile {
+  name: String!
+  detail: String!
+
+  """
+  DOWNLOAD: with the app's own token, from path. PRINT: a page for the browser.
+  """
+  kind: FileKind!
+  path: String!
+
+  """PRINT: the same page with the app's own token."""
+  page: String
+}
+
+enum FileKind {
+  DOWNLOAD
+  PRINT
+}
+
+type ResourceFolder {
+  id: ID
+  name: String!
+  folders: [FolderRef!]!
+  files: [ResourceFile!]!
+}
+
+type FolderRef {
+  id: ID!
+  name: String!
+}
+
+type ResourceFile {
+  id: ID!
+  name: String!
+  bytes: Int!
+  addedAt: DateTime!
+
+  """A download, with the app's own token."""
+  path: String!
+}
+
+type SentMail {
+  total: Int!
+  items: [SentMailItem!]!
+}
+
+"""Nobody's address: only how many it went to."""
+type SentMailItem {
+  id: ID!
+  subject: String!
+  recipients: Int!
+  sent: Boolean!
+  problem: String
+  at: DateTime!
 }
 
 type CheckInCode {
@@ -425,11 +1483,17 @@ type Exam {
 
   """Split over this many COs; 0 = one plain mark."""
   cos: Int!
+
+  """Marked question by question: how many; 0 = not."""
+  questions: Int!
   markedCount: Int!
   average: Float
 
   """Null: marks can be entered in the app. Otherwise why not."""
   onlyOnWebsite: String
+
+  """Scored by project group: the course's project has it."""
+  inProject: Boolean!
 
   """Every student of the course, marked or not."""
   marks: [StudentMark!]!
@@ -440,6 +1504,7 @@ type StudentMark {
   mark: Float
   coMarks: [Float!]
   nonCoMark: Float
+  questionMarks: [Int!]
 }
 
 type StudentRef {
@@ -522,6 +1587,9 @@ input MarkInput {
   mark: Float
   coMarks: [Float!]
   nonCoMark: Float
+
+  """Whole marks, one for each question; they add up to the mark."""
+  questionMarks: [Int!]
 }
 
 type SavedMarks {
@@ -558,6 +1626,12 @@ type CapstoneGroup {
   supervisor: String
   members: [CapstoneMember!]!
 
+  """What this teacher marks, and what they gave."""
+  marking: [CapstonePart!]!
+
+  """Each member's weeks, for its supervisor."""
+  journal: [MemberJournal!]!
+
   """Journal entries waiting for the supervisor."""
   toReview: Int!
   marksDue: [CapstoneMarksDue!]!
@@ -569,7 +1643,71 @@ enum CapstoneRole {
   EVALUATOR
 }
 
+type CapstonePart {
+  """report, presentation or poster"""
+  part: String!
+  name: String!
+  outOf: Float!
+
+  """Null: one number. The rubric is optional: a number alone will do."""
+  rubric: [Criterion!]
+  marks: [CapstoneMark!]!
+}
+
+type CapstoneMark {
+  memberId: ID!
+  score: Float
+
+  """One for each criterion, when it was marked by them."""
+  levels: [Int!]
+  comment: String
+}
+
+input CapstoneMarkInput {
+  memberId: ID!
+  score: Float!
+  levels: [Int!]
+  comment: String
+}
+
+type SavedCapstoneMarks {
+  saved: Int!
+  refused: [String!]!
+  group: CapstoneGroup!
+}
+
+type MemberJournal {
+  memberId: ID!
+  studentId: String!
+  name: String!
+  weeks: [ReviewWeek!]!
+}
+
+type ReviewWeek {
+  week: Int!
+  due: Day
+
+  """Null: nothing was written."""
+  entryId: ID
+  state: ReviewState!
+  submittedAt: DateTime
+  daysLate: Int!
+  answers: JournalAnswers
+  link: String
+  satisfied: Boolean
+  feedback: String
+}
+
+enum ReviewState {
+  UPCOMING
+  NOT_WRITTEN
+  TO_REVIEW
+  REVIEWED
+  CLOSED_AS_MISSED
+}
+
 type CapstoneMember {
+  id: ID!
   studentId: String!
   name: String!
   journalSubmitted: Int!

@@ -1,0 +1,42 @@
+<!doctype html><meta charset="utf-8"><script>
+// Runs a practical answer in the website's own worker (public/practical), as the website does: one engine
+// per language, stopped when a run takes too long. App.done gets what the app shows.
+'use strict';
+const LIMIT = { sql: 5000, python: 8000 }, FIRST = 45000;
+const engines = {};
+const repr = (v) => v === undefined ? 'nothing' : v === null ? 'None' : v === true ? 'True' : v === false ? 'False' : typeof v === 'string' ? `'${v}'`
+  : Array.isArray(v) ? `[${v.map(repr).join(', ')}]` : typeof v === 'object' ? `{${Object.entries(v).map(([k, x]) => `'${k}': ${repr(x)}`).join(', ')}}` : String(v);
+function same(got, want) {
+  if (typeof want === 'number' && typeof got === 'number') return Math.abs(got - want) <= 1e-6 * Math.max(1, Math.abs(want));
+  if (Array.isArray(want)) return Array.isArray(got) && got.length === want.length && want.every((w, i) => same(got[i], w));
+  if (want && typeof want === 'object') {
+    if (!got || typeof got !== 'object' || Array.isArray(got)) return false;
+    const a = Object.keys(got).sort(), b = Object.keys(want).sort();
+    return a.join() === b.join() && b.every((k) => same(got[k], want[k]));
+  }
+  return got === want;
+}
+function run(id, lang, data, code) {
+  const e = (engines[lang] ??= { worker: null, loaded: false });
+  let over = false;
+  const end = (r, stop) => {
+    if (over) return;
+    over = true;
+    clearTimeout(timer);
+    if (stop) { e.worker?.terminate(); e.worker = null; e.loaded = false; }
+    App.done(id, JSON.stringify(r));
+  };
+  const limit = e.loaded ? LIMIT[lang] : FIRST;
+  const timer = setTimeout(() => end({ error: e.loaded ? `Stopped after ${limit / 1000} seconds - is there a loop that never ends?` : 'The code runner could not start - check the internet connection and try again.' }, true), limit);
+  try { e.worker ??= new Worker(`/practical/${lang}-worker.js`); } catch { return end({ error: 'The code runner could not start.' }, true); }
+  e.worker.onerror = (x) => { x.preventDefault(); end({ error: 'The code runner could not start - check the internet connection and try again.' }, true); };
+  e.worker.onmessage = ({ data: r }) => {
+    if (r.id !== id) return;
+    e.loaded = true;
+    if (!r.ok || r.error) return end({ error: r.error || 'It did not run', printed: r.stdout || '' });
+    if (lang === 'sql') return end({ columns: r.columns, rows: r.rows.slice(0, 200).map((x) => x.map((v) => v === null ? null : String(v))), count: r.rowCount });
+    end({ printed: r.stdout || '', results: data.expected.map((want, i) => { const x = r.results[i]; return { right: !!x?.ok && !x.repr && same(x.value, want), gave: x?.ok ? (x.repr ? String(x.value) : repr(x.value)) : x?.error ?? 'error', raised: !x?.ok }; }) });
+  };
+  e.worker.postMessage(lang === 'sql' ? { id, setup: data.setup, query: code } : { id, code, fn: data.fn, cases: data.cases });
+}
+</script>

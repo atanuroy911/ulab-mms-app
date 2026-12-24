@@ -1,12 +1,27 @@
 package bd.edu.ulab.mms.ui
 
+import android.Manifest
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.material.icons.outlined.MarkEmailRead
+import bd.edu.ulab.mms.graphql.type.JournalEmails
+import bd.edu.ulab.mms.graphql.SaveJournalEmailsMutation
+import android.content.Intent
+import android.os.Build
+import android.provider.Settings
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.Notifications
+import androidx.compose.material.icons.outlined.Palette
+import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Smartphone
+import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -20,28 +35,42 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
-import androidx.core.net.toUri
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.BuildConfig
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.Look
-import bd.edu.ulab.mms.data.openInBrowser
+import bd.edu.ulab.mms.data.NotificationWorker
 import bd.edu.ulab.mms.graphql.MeQuery
 import bd.edu.ulab.mms.graphql.SignOutMutation
 import bd.edu.ulab.mms.graphql.SignOutPhoneMutation
+import bd.edu.ulab.mms.graphql.UpdateMeMutation
+import bd.edu.ulab.mms.graphql.type.Role
+import com.apollographql.apollo.api.Optional
 
-/** Who is signed in, and where else. */
+private val DESIGNATIONS = listOf("Lecturer", "Senior Lecturer", "Assistant Professor", "Associate Professor", "Professor", "Adjunct Faculty", "Teaching Assistant")
+
+/** Who is signed in, how the app looks, and where else they are signed in. */
 @Composable
-fun MePage(modifier: Modifier = Modifier) {
+fun MePage(modifier: Modifier = Modifier, openLook: () -> Unit) {
     val context = LocalContext.current
     val app = App.of(context)
+    val say = LocalSay.current
+    val web = rememberWeb()
     val person by app.session.person.collectAsStateWithLifecycle()
-    val phones = rememberLoaded("me") { it.query(MeQuery()).me.phones.map { p -> p.phoneFields } }
+    val me = rememberLoaded("me") { it.query(MeQuery()).me }
     val act = rememberAct()
     val look by app.session.look.collectAsStateWithLifecycle()
-    val newer = newVersion(LocalAppInfo.current?.latestVersion)
+    val newer = LocalAppInfo.current.let { app.updater.newer }
+    val teacher = person?.role == Role.TEACHER
     var leaving by remember { mutableStateOf(false) }
+    var editing by remember { mutableStateOf(false) }
+    var signing by remember { mutableStateOf(false) }
+    var mailing by remember { mutableStateOf(false) }
+    var notify by remember { mutableStateOf(NotificationWorker.canNotify(context)) }
+    val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
+    LifecycleResumeEffect(Unit) { notify = NotificationWorker.canNotify(context); onPauseOrDispose {} }
     CardList(modifier) {
         item {
             Block {
@@ -49,32 +78,74 @@ fun MePage(modifier: Modifier = Modifier) {
                     Initials(person?.name.orEmpty(), 56)
                     Column {
                         Text(person?.name.orEmpty(), style = MaterialTheme.typography.titleLarge)
-                        Text(person?.studentId?.let { "Student $it" } ?: "Teacher", style = MaterialTheme.typography.bodyMedium)
+                        Quiet(person?.studentId?.let { "Student $it" } ?: me.data?.designation ?: "Teacher")
                     }
                 }
             }
         }
-        act.error?.let { item { Notice(it.message.orEmpty()) } }
+        if (act.error != null) item { Wrong(act) }
+        if (newer != null) item { UpdateBanner() }
+        if (teacher) item {
+            Items(
+                Item(Icons.Outlined.Badge, "Name and designation", "As printed on forms and course files") { editing = true },
+                Item(Icons.Outlined.Draw, "Signature", if (me.data?.signature != null) "Asked about each time you print" else "Not added yet") { if (me.data != null) signing = true },
+                Item(Icons.Outlined.MarkEmailRead, "Journal emails", when (me.data?.journalEmails) { JournalEmails.EACH -> "For each journal a student sends"; JournalEmails.GROUP -> "When a whole group has written"; JournalEmails.OFF -> "Off"; else -> "About your capstone groups" }) { if (me.data != null) mailing = true },
+            )
+        }
         item { Heading("Appearance") }
         item { Choice(listOf(Look.DARK to "Dark", Look.LIGHT to "Light", Look.PHONE to "As the phone"), look) { app.session.setLook(it) } }
+        item { Items(Item(Icons.Outlined.Palette, "Colours and design", "${LocalShown.current.skin.name} · accent, background, icons", onClick = openLook)) }
+        item { Heading("App") }
+        item {
+            Items(
+                Item(Icons.Outlined.Notifications, "Notifications", if (notify) "On" else "Off - tap to turn on") {
+                    if (!notify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && app.session.askedNotify.not()) { app.session.askedNotify = true; ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
+                    else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                },
+                Item(Icons.Outlined.SystemUpdate, "Check for updates", "You have version ${BuildConfig.VERSION_NAME}") {
+                    act.run { app.updater.check(now = true); say(app.updater.newer?.let { "Version $it is ready" } ?: "You have the newest version") }
+                },
+                Item(Icons.Outlined.Settings, if (teacher) "More settings" else "The website", if (teacher) "Security, passkeys, AI assistants" else "The same account, in the browser", web = true) { web(if (teacher) "/settings" else "/student/dashboard") },
+            )
+        }
         item { Heading("Signed in on") }
         item {
             Block {
-                val list = phones.data
-                if (list == null) Quiet(phones.error ?: "Loading…")
+                val list = me.data?.phones?.map { it.phoneFields }
+                if (list == null) Quiet(me.error ?: "Loading…")
                 list?.forEach { p ->
                     Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(12.dp), Alignment.CenterVertically) {
                         IconSpot(Icons.Outlined.Smartphone, size = 40)
                         Line(p.device, if (p.current) "This phone" else "", Modifier.weight(1f), detail = "Last used ${moment(p.lastUsedAt)}")
-                        if (!p.current) TextButton(enabled = !act.busy, onClick = { act.run { phones.set(app.api.change(SignOutPhoneMutation(p.id)).signOutPhone.map { it.phoneFields }) } }) { Text("Sign out") }
+                        if (!p.current) TextButton(enabled = !act.busy, onClick = { act.run { app.api.change(SignOutPhoneMutation(p.id)); me.refresh(); say("Signed out there") } }) { Text("Sign out") }
                     }
                 }
             }
         }
-        item { OutlinedButton(onClick = { openInBrowser(context, app.session.server.toUri()) }, modifier = Modifier.fillMaxWidth()) { Text("Open the website") } }
         item { OutlinedButton(onClick = { leaving = true }, enabled = !act.busy, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = MaterialTheme.colorScheme.error) } }
-        if (newer != null) item { Button(onClick = { openUpdatePage(context) }, modifier = Modifier.fillMaxWidth()) { Text("Get version $newer") } }
         item { Quiet("Version ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(), TextAlign.Center) }
+    }
+    if (editing) Sheet("Name and designation", { editing = false }) {
+        var name by remember { mutableStateOf(person?.name.orEmpty()) }
+        var designation by remember { mutableStateOf(me.data?.designation.orEmpty()) }
+        val save = rememberAct()
+        Wrong(save)
+        Field("Name", name, wrong = name.isBlank()) { name = it }
+        Picker("Designation", (listOf("") + DESIGNATIONS + designation).distinct().map { it to it.ifEmpty { "None" } }, designation) { designation = it }
+        Button({
+            save.run {
+                val now = app.api.change(UpdateMeMutation(Optional.present(name.trim()), Optional.present(designation))).updateMe
+                app.session.rename(now.name); me.refresh(); editing = false; say("Saved")
+            }
+        }, Modifier.fillMaxWidth(), name.isNotBlank() && !save.busy) { Text("Save") }
+    }
+    if (signing) SignatureSheet(me.data?.signature, { signing = false }) { me.refresh(pulled = true) }
+    if (mailing) Sheet("Emails about journals", { mailing = false }) {
+        Wrong(act)
+        listOf(Triple(JournalEmails.EACH, "Each journal", "One email whenever a student sends theirs"), Triple(JournalEmails.GROUP, "Whole group", "Once everyone in a group has written"), Triple(JournalEmails.OFF, "Off", "Journals to review still show in the app")).forEach { (v, title, detail) ->
+            val on = me.data?.journalEmails == v
+            Block(onClick = { act.run { app.api.change(SaveJournalEmailsMutation(v)); me.refresh(pulled = true); mailing = false; say("Saved") } }, color = if (on) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainer) { Text(title, fontWeight = FontWeight.Medium); Quiet(detail) }
+        }
     }
     if (leaving) {
         Ask("Sign out?", "You will need to sign in again to use the app on this phone.", "Sign out", onNo = { leaving = false }, onYes = {
