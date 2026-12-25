@@ -22,6 +22,8 @@ fun teacherRoute(path: String): String? {
             "attendance" -> "$course/classes"
             "students" -> "$course/students"
             "marks" -> "$course/marks"
+            // Only the app's own widget asks for it.
+            "code" -> "$course/code"
             else -> course
         }
     }

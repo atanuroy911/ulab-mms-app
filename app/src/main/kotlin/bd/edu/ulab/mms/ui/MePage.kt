@@ -23,6 +23,7 @@ import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
 import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SystemUpdate
+import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -40,6 +41,7 @@ import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.BuildConfig
+import bd.edu.ulab.mms.TodayWidget
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.Look
 import bd.edu.ulab.mms.data.NotificationWorker
@@ -71,7 +73,8 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
     var mailing by remember { mutableStateOf(false) }
     var notify by remember { mutableStateOf(NotificationWorker.canNotify(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
-    LifecycleResumeEffect(Unit) { notify = NotificationWorker.canNotify(context); onPauseOrDispose {} }
+    var offer by remember { mutableStateOf(TodayWidget.canOffer(context)) }
+    LifecycleResumeEffect(Unit) { notify = NotificationWorker.canNotify(context); offer = TodayWidget.canOffer(context); onPauseOrDispose {} }
     CardList(modifier) {
         item {
             Block {
@@ -97,6 +100,7 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
         item { Choice(listOf(Look.DARK to "Dark", Look.LIGHT to "Light", Look.PHONE to "As the phone"), look) { app.session.setLook(it) } }
         item { Items(Item(Icons.Outlined.Palette, "Colours and design", "${LocalShown.current.skin.name} · accent, background, icons", onClick = openLook)) }
         item { Heading("App") }
+        if (offer) item { Items(Item(Icons.Outlined.Widgets, "Today's classes on your home screen", "Add the widget: one tap to a class") { TodayWidget.offer(context) }) }
         item {
             Items(
                 Item(Icons.Outlined.Notifications, "Notifications", if (notify) { if (teacher) "On: what starts waiting for you" else "On" } else "Off - tap to turn on") {

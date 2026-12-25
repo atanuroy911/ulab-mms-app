@@ -30,10 +30,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
-import bd.edu.ulab.mms.data.startMinutes
+import bd.edu.ulab.mms.data.today
 import java.time.LocalDate
-import java.time.format.TextStyle
-import java.util.Locale
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.StudentHomeQuery
 import bd.edu.ulab.mms.graphql.fragment.QuickExamFields
@@ -79,8 +77,7 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
             val soon = exams.filter { it.canStart() || it.state == QuickExamState.UPCOMING }
             val group = d.myCapstone.firstOrNull { it.running }
             val percents = now.mapNotNull { it.attendance.percent }
-            val name = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            val today = now.filter { !it.withdrawn && (name in it.meets || it.checkInOpen) }.sortedWith(compareBy({ !it.checkInOpen }, { startMinutes(it.classTime) ?: Int.MAX_VALUE }))
+            val today = d.today(LocalDate.now())
             CardList {
                 item {
                     Quiet("Here's where you stand this semester.", Modifier.padding(bottom = 4.dp))

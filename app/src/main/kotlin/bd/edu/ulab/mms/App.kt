@@ -9,10 +9,25 @@ import bd.edu.ulab.mms.data.Looks
 import bd.edu.ulab.mms.data.SessionStore
 import bd.edu.ulab.mms.data.SignIn
 import bd.edu.ulab.mms.data.Updater
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.launch
 
 class App : Application() {
+    override fun onCreate() {
+        super.onCreate()
+        // The widget shows whoever is signed in now, in their colours - also when the server ended the sign-in in the background.
+        CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
+            combine(session.person, session.appearance, session.look) { p, a, l -> Triple(p?.role, a, l) }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@App) }
+        }
+    }
+
     val session by lazy { SessionStore(this) }
-    private val kept by lazy { Kept(this, session) }
+    val kept by lazy { Kept(this, session) }
     val api by lazy { Api(session, kept) }
     val brand by lazy { Brand(this, session) }
     val looks by lazy { Looks(session, api) }

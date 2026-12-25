@@ -65,6 +65,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    /** Whatever was done here (a class opened, say) shows on the home screen by the time they are back there. */
+    override fun onStop() {
+        super.onStop()
+        TodayWidget.refresh(this)
+    }
+
     override fun onResume() {
         super.onResume()
         App.of(this).updater.resumed()

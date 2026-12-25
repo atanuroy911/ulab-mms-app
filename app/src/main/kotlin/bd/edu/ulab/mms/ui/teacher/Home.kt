@@ -15,7 +15,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
 import java.util.Locale
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.*
@@ -39,8 +38,7 @@ fun TeacherHome(onWaiting: (Int) -> Unit, open: (String) -> Unit) {
         LaunchedEffect(home.data) { home.data?.let { onWaiting(it.attention.size); if (home.old == null) app.session.seenWaiting = it.attention.map { a -> waitingKey(a.id, a.text) }.toSet() } }
         LoadedPage(home, m) { d ->
             val now = LocalDate.now()
-            val name = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            val today = d.courses.filter { !it.finished && (name in it.classDays || it.openClass != null || it.todayClass != null) }.sortedWith(compareBy({ it.openClass == null }, { it.todayClass != null }, { startMinutes(it.classTime) ?: Int.MAX_VALUE }))
+            val today = d.today(now)
             CardList {
                 item { Quiet(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))) }
                 item { UpdateBanner() }

@@ -70,6 +70,17 @@
             </intent-filter>
         </activity>
 
+        <!-- Today's classes on the home screen. -->
+        <receiver
+            android:name=".TodayWidget"
+            android:exported="false"
+            android:label="@string/widget_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
+        </receiver>
+
         <!-- Lends a downloaded file to the app that opens it (a spreadsheet, or the installer). -->
         <provider
             android:name="androidx.core.content.FileProvider"

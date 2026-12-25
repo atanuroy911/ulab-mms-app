@@ -31,6 +31,9 @@ settings, and everything for admins and coordinators.
 Without a connection the main pages show what they had last, and from when. A long press on the app's icon goes straight to checking in,
 the courses or the search.
 
+Today's classes can also be on the phone's home screen, as a widget (*Account*, Today's classes on your home screen): a tap opens the
+class, or straight away its code for a teacher and checking in for a student.
+
 A letter grade shows only once every part of the grade has marks.
 
 It looks like the website: its logo, which the app loads from the site, and the person's own colours, design, background and icon style
@@ -95,5 +98,7 @@ Publish the website first when its API changed: until it runs that version, new 
   `data/Appearance.kt` keeps the choice in step with the account, `ui/Theme.kt` makes colours and type of it. `ui/Look.kt` has the tiles and
   lists, `ui/Tabs.kt` the floating tabs, `ui/Forms.kt` the fields and sheets. A new design on the website shows here as Classic until it is
   added to `Skins.kt`. Fonts: Geist, Geist Mono, Space Grotesk, Orbitron and Oswald, all under the OFL (`licenses/`).
+- **Widget** (`TodayWidget.kt`, `data/Today.kt`): the same classes as on Home, looked for about every 30 minutes by day and whenever the app
+  is left. Anybody holding the phone can read it, so it has courses, times and rooms only. Signing out empties it.
 - **Icon**: the university's crest (`drawable-nodpi/ic_crest.webp`, one colour in `ic_crest_plain.xml`). Android can't change it from the
   server, so a new crest needs a release.

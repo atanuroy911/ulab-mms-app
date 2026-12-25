@@ -1,1 +1,5 @@
-<resources><string name="app_name">ULAB MMS</string></resources>
+<resources>
+    <string name="app_name">ULAB MMS</string>
+    <string name="widget_name">Today\'s classes</string>
+    <string name="widget_about">Your classes today. Tap one to open it, show its code or check in.</string>
+</resources>
