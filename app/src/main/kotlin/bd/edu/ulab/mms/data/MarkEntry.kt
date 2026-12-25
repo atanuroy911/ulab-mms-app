@@ -4,6 +4,8 @@ package bd.edu.ulab.mms.data
 sealed interface MarkEntry {
     /** cos and nonCo are null for an exam with one plain mark. */
     data class Mark(val total: Double, val cos: List<Double>?, val nonCo: Double?, val questions: List<Int>? = null) : MarkEntry
+    /** Every box emptied: not marked, rather than 0. */
+    data object Clear : MarkEntry
     data class Wrong(val why: String) : MarkEntry
 
     companion object {
@@ -19,6 +21,8 @@ sealed interface MarkEntry {
                 val t = b.trim().replace(',', '.')
                 if (t.isEmpty()) null else t.toDoubleOrNull()?.takeIf { it.isFinite() } ?: return Wrong("Numbers only")
             }
+            // Only reached with a saved mark deleted from its box.
+            if (numbers.all { it == null }) return Clear
             if (questions > 0) {
                 if (numbers.any { it == null }) return Wrong("Fill in every question (0 if none)")
                 if (numbers.any { it!! < 0 || it % 1 != 0.0 }) return Wrong("Whole marks only, 0 or more")
@@ -26,8 +30,6 @@ sealed interface MarkEntry {
                 return if (sum > outOf) Wrong("More than ${text(outOf)}") else Mark(sum, null, null, numbers.map { it!!.toInt() })
             }
             if (numbers.any { it != null && it < 0 }) return Wrong("Marks can't be below 0")
-            // Only reached with a saved mark deleted from its box.
-            if (numbers.all { it == null }) return Wrong("Type the new mark. To remove one, use the website.")
             if (cos > 0 && numbers.take(cos).any { it == null }) return Wrong("Fill in every CO (0 if none)")
             val total = Math.round(numbers.sumOf { it ?: 0.0 } * 100) / 100.0
             if (total > outOf) return Wrong("More than ${text(outOf)}")

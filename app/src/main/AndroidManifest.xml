@@ -5,7 +5,7 @@
     <!-- Students: scanning the code on the screen. -->
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera.any" android:required="false" />
-    <!-- Students: only for classes that check where the phone is, and only at that moment. -->
+    <!-- Students: only for classes that check where the phone is, and only at that moment. Teachers: only when they set a classroom's place. -->
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
@@ -61,6 +61,8 @@
                 <data android:host="ulab-mms.netlify.app" />
                 <data android:pathPrefix="/course/" />
                 <data android:path="/capstone" />
+                <data android:path="/capstone/quick-grade" />
+                <data android:path="/capstone/overview" />
                 <data android:pathPrefix="/capstone/groups/" />
                 <data android:pathPrefix="/student/dashboard/courses" />
                 <data android:pathPrefix="/student/dashboard/quick-exams" />

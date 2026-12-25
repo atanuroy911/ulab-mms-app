@@ -58,7 +58,7 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
             Tab("more", "More", Icons.Outlined.GridView, Icons.Filled.GridView),
         ),
         nav,
-        actions = { AccountButton(person?.name.orEmpty()) { open("me") } },
+        actions = { IconButton({ open("search") }) { Icon(Icons.Outlined.Search, "Search") }; AccountButton(person?.name.orEmpty()) { open("me") } },
     ) {
         // Every page about a class says which one, and through which page it was reached; the same for a capstone group.
         fun course(path: String, page: String? = "", to: String? = null, show: @Composable (NavBackStackEntry) -> Unit) =
@@ -75,7 +75,11 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
         tab("courses") { CoursesPage(open) }
         tab("capstone") { CapstoneGroupsPage(open) }
         tab("more") { MorePage(open) }
-        under(crumbs, "me", way = { emptyList() }) { Page("Account", back) { m -> MePage(m) { open("look") } } }
+        under(crumbs, "me", way = { emptyList() }) { Page("Account", back) { m -> MePage(m, { open("report") }) { open("look") } } }
+        under(crumbs, "report", way = { listOf(Crumb("Account", "me")) }) { ReportPage(back) }
+        under(crumbs, "search", way = { emptyList() }) { SearchPage(back, open) }
+        under(crumbs, "quickgrade", way = { listOf(Crumb("Capstone", "capstone")) }) { QuickGradePage(back, open) }
+        under(crumbs, "overview", way = { listOf(Crumb("Capstone", "capstone")) }) { OverviewPage(back, open) }
         under(crumbs, "look", way = { listOf(Crumb("Account", "me")) }) { AppearancePage(back) }
         under(crumbs, "add", way = { listOf(Crumb("Courses", "courses")) }) { AddCoursePage(back) { id -> back(); open("course/$id") } }
         under(crumbs, "archived", way = { listOf(Crumb("More", "more")) }) { ArchivedPage(back, open) }
@@ -87,11 +91,15 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
         course("/classes") { ClassesPage(it.arg("id"), back, open) }
         course("/code", "Attendance", "classes") { CodePage(it.arg("id"), back) }
         course("/class/{classId}", "Attendance", "classes") { ClassPage(it.arg("id"), it.arg("classId"), back) }
+        course("/checkin", "Attendance", "classes") { CheckInSettingsPage(it.arg("id"), back) }
+        course("/tools") { ToolsPage(it.arg("id"), back, open) }
+        course("/tools/{tool}", "Mark tools", "tools") { ToolPage(it.arg("id"), it.arg("tool"), back) }
+        course("/changes") { GradeChangesPage(it.arg("id"), back) }
         course("/students") { StudentsPage(it.arg("id"), back, open) }
         course("/students/add", "Students", "students") { AddStudentsPage(it.arg("id"), back) }
         course("/student/{recordId}", "Students", "students") { StudentPage(it.arg("id"), it.arg("recordId"), back) }
         course("/marks") { ExamsPage(it.arg("id"), back, open) }
-        course("/exam/{examId}", "Enter marks", "marks") { MarksPage(it.arg("id"), it.arg("examId"), back) }
+        course("/exam/{examId}", "Enter marks", "marks") { e -> val id = e.arg("id"); MarksPage(id, e.arg("examId"), back) { open("course/$id/tools") } }
         course("/table") { TablePage(it.arg("id"), back, open) }
         course("/plan") { PlanPage(it.arg("id"), back) }
         course("/copo") { CoPoScreen(it.arg("id"), back, open) }
@@ -108,6 +116,7 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
 
         group("") { GroupPage(it.arg("id"), back, open) }
         group("/mark/{part}/{memberId}") { CapstoneMarkPage(it.arg("id"), it.arg("part"), it.arg("memberId"), back) }
+        group("/part/{part}") { GroupPartPage(it.arg("id"), it.arg("part"), back, open) }
         group("/journal/{memberId}/{week}") { ReviewPage(it.arg("id"), it.arg("memberId"), it.arg("week").toInt(), back) }
     }
     LaunchedEffect(link) { if (link != null) { open(link); onLinkOpened() } }
@@ -130,7 +139,6 @@ private fun NavBackStackEntry.arg(name: String) = arguments?.getString(name).orE
 
 @Composable
 fun MorePage(open: (String) -> Unit) = Page("More", null) { m ->
-    val web = rememberWeb()
     val context = LocalContext.current
     val api = App.of(context).api
     val act = rememberAct()
@@ -156,6 +164,13 @@ fun MorePage(open: (String) -> Unit) = Page("More", null) { m ->
                 Item(Icons.Outlined.Archive, "Archived courses", "Look back, or restore one") { open("archived") },
             )
         }
+        item { Heading("Capstone") }
+        item {
+            Items(
+                Item(Icons.Outlined.Checklist, "Quick grade", "Mark a presentation, report or poster, group by group") { open("quickgrade") },
+                Item(Icons.Outlined.BarChart, "Overview", "Who has written, and what is marked") { open("overview") },
+            )
+        }
         item { Heading("Files and mail") }
         item {
             Items(
@@ -164,12 +179,10 @@ fun MorePage(open: (String) -> Unit) = Page("More", null) { m ->
             )
         }
         item { Heading("You") }
-        item { Items(Item(Icons.Outlined.Person, "Account", "Name, appearance, updates, sign out") { open("me") }) }
-        item { Heading("On a bigger screen") }
         item {
             Items(
-                Item(Icons.Outlined.Checklist, "Capstone quick grade", web = true) { web("/capstone/quick-grade") },
-                Item(Icons.Outlined.BarChart, "Capstone overview", web = true) { web("/capstone/overview") },
+                Item(Icons.Outlined.Person, "Account", "Name, appearance, updates, sign out") { open("me") },
+                Item(Icons.Outlined.BugReport, "Report a problem", "Or tell us what would help") { open("report") },
             )
         }
     }

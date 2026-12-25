@@ -36,11 +36,11 @@ fun TeacherHome(onWaiting: (Int) -> Unit, open: (String) -> Unit) {
     val act = rememberAct()
     Page("Hello, ${firstName(person?.name.orEmpty())}", null) { m ->
         val home = rememberLoaded("home") { it.query(TeacherHomeQuery()) }
-        LaunchedEffect(home.data) { home.data?.let { onWaiting(it.attention.size) } }
+        LaunchedEffect(home.data) { home.data?.let { onWaiting(it.attention.size); if (home.old == null) app.session.seenWaiting = it.attention.map { a -> waitingKey(a.id, a.text) }.toSet() } }
         LoadedPage(home, m) { d ->
             val now = LocalDate.now()
             val name = now.dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
-            val today = d.courses.filter { !it.finished && (name in it.classDays || it.openClass != null) }.sortedWith(compareBy({ it.openClass == null }, { startMinutes(it.classTime) ?: Int.MAX_VALUE }))
+            val today = d.courses.filter { !it.finished && (name in it.classDays || it.openClass != null || it.todayClass != null) }.sortedWith(compareBy({ it.openClass == null }, { it.todayClass != null }, { startMinutes(it.classTime) ?: Int.MAX_VALUE }))
             CardList {
                 item { Quiet(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))) }
                 item { UpdateBanner() }
@@ -87,5 +87,6 @@ private fun TodayCard(c: TeacherHomeQuery.Course, busy: Boolean, open: (String) 
         }
         val now = c.openClass
         if (now != null) Button({ open("course/${c.id}/code") }, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.QrCode2, null); Text("  Show the code · ${now.present + now.late} of ${c.studentCount} in") }
+        else if (c.todayClass != null) OutlinedButton({ open("course/${c.id}/class/${c.todayClass.id}") }, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.CheckCircle, null, tint = MaterialTheme.colorScheme.good); Text("  Done · ${c.todayClass.present + c.todayClass.late} of ${c.todayClass.present + c.todayClass.late + c.todayClass.absent} came") }
         else OutlinedButton(start, Modifier.fillMaxWidth(), !busy) { Icon(Icons.Outlined.PlayArrow, null); Text("  Start attendance") }
     }

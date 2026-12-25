@@ -21,15 +21,19 @@ import androidx.work.WorkerParameters
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.MainActivity
 import bd.edu.ulab.mms.R
+import bd.edu.ulab.mms.graphql.AttentionQuery
 import bd.edu.ulab.mms.graphql.MyNotificationsQuery
 import bd.edu.ulab.mms.graphql.type.Role
+import java.time.LocalTime
 import java.util.concurrent.TimeUnit
 
-/** Looks for new notifications now and then, and shows them on the phone. Students only: teachers have To do. */
+/** Looks now and then for what is new, and says so on the phone: a student's updates, or what has started waiting for a teacher. */
 class NotificationWorker(context: Context, params: WorkerParameters) : CoroutineWorker(context, params) {
     override suspend fun doWork(): Result {
         val app = App.of(applicationContext)
-        if (app.session.person.value?.role != Role.STUDENT || !canNotify(applicationContext)) return Result.success()
+        if (!canNotify(applicationContext)) return Result.success()
+        if (app.session.person.value?.role == Role.TEACHER) return waiting(app)
+        if (app.session.person.value?.role != Role.STUDENT) return Result.success()
         val items = try {
             app.api.query(MyNotificationsQuery()).myNotifications.items.map { it.notificationFields }
         } catch (e: ApiException) {
@@ -39,38 +43,53 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
         val since = app.session.lastNotified
         app.session.lastNotified = maxOf(since.orEmpty(), items.maxOfOrNull { it.at }.orEmpty())
         if (since != null) {
-            items.filter { !it.read && it.at > since }.take(5).forEach { show(applicationContext, it.id, it.title, it.body) }
+            items.filter { !it.read && it.at > since }.take(5).forEach { show(applicationContext, it.id, it.title, it.body, CHANNEL) { putExtra(OPEN_ALERTS, true) } }
         }
+        return Result.success()
+    }
+
+    private suspend fun waiting(app: App): Result {
+        // What starts waiting at night can wait until morning.
+        if (LocalTime.now().hour !in 7..21) return Result.success()
+        val now = try { app.api.query(AttentionQuery()).attention } catch (e: ApiException) { return Result.success() }
+        val seen = app.session.seenWaiting
+        app.session.seenWaiting = now.map { it.key() }.toSet()
+        val new = if (seen == null) emptyList() else newlyWaiting(seen, now) { it.key() }
+        if (new.size in 1..3) new.forEach { show(applicationContext, it.id, it.where, it.text, WAITING) { putExtra(OPEN_PATH, it.path) } }
+        else if (new.isNotEmpty()) show(applicationContext, WAITING, "${new.size} things are waiting for you", new.joinToString("\n") { "${it.where}: ${it.text}" }, WAITING) { putExtra(OPEN_PATH, "/home") }
         return Result.success()
     }
 
     companion object {
         private const val WORK = "notifications"
         private const val CHANNEL = "updates"
+        private const val WAITING = "waiting"
         const val OPEN_ALERTS = "openAlerts"
+        /** A page of the website, opened here when the app has it. */
+        const val OPEN_PATH = "openPath"
 
         fun canNotify(context: Context) =
             Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU ||
                 ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
 
-        fun schedule(context: Context, on: Boolean) {
+        fun schedule(context: Context, role: Role?) {
             val work = WorkManager.getInstance(context)
-            if (!on) {
+            if (role == null) {
                 work.cancelUniqueWork(WORK)
                 NotificationManagerCompat.from(context).cancelAll()
                 return
             }
-            val request = PeriodicWorkRequestBuilder<NotificationWorker>(30, TimeUnit.MINUTES)
+            val request = PeriodicWorkRequestBuilder<NotificationWorker>(if (role == Role.TEACHER) 120 else 30, TimeUnit.MINUTES)
                 .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
                 .build()
-            work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.KEEP, request)
+            work.enqueueUniquePeriodicWork(WORK, ExistingPeriodicWorkPolicy.UPDATE, request)
         }
 
-        private fun show(context: Context, id: String, title: String, body: String) {
+        private fun show(context: Context, id: String, title: String, body: String, channel: String, extra: Intent.() -> Unit) {
             context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "Marks, classes and deadlines", NotificationManager.IMPORTANCE_DEFAULT))
-            val open = Intent(context, MainActivity::class.java).putExtra(OPEN_ALERTS, true)
-            val notification = NotificationCompat.Builder(context, CHANNEL)
+                .createNotificationChannel(if (channel == WAITING) NotificationChannel(WAITING, "Waiting for you", NotificationManager.IMPORTANCE_LOW) else NotificationChannel(CHANNEL, "Marks, classes and deadlines", NotificationManager.IMPORTANCE_DEFAULT))
+            val open = Intent(context, MainActivity::class.java).apply(extra)
+            val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notify)
                 .setColor(context.getColor(R.color.brand))
                 .setContentTitle(title)
@@ -78,7 +97,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 // Marks are nobody else's business: a locked screen shows only that there is something.
                 .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
-                .setContentIntent(PendingIntent.getActivity(context, 0, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
+                .setContentIntent(PendingIntent.getActivity(context, id.hashCode(), open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true)
                 .build()
             try {

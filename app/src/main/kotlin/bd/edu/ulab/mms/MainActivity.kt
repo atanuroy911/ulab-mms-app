@@ -9,12 +9,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import bd.edu.ulab.mms.data.LINK_HOSTS
 import bd.edu.ulab.mms.data.NotificationWorker
 import bd.edu.ulab.mms.data.Updater
 import bd.edu.ulab.mms.data.openInBrowser
+import bd.edu.ulab.mms.data.shortcuts
 import bd.edu.ulab.mms.data.studentRoute
 import bd.edu.ulab.mms.data.teacherRoute
 import bd.edu.ulab.mms.graphql.type.Role
@@ -47,7 +49,7 @@ class MainActivity : ComponentActivity() {
                 Backdrop {
                     val person by app.session.person.collectAsStateWithLifecycle()
                     LaunchedEffect(person?.role) { if (person != null) app.looks.refresh() }
-                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role == Role.STUDENT) }
+                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role); shortcuts(this@MainActivity, person?.role) }
                     // No page here for it, or it is for the other kind of account: the website shows it.
                     val route = link?.let { if (person?.role == Role.TEACHER) teacherRoute(it.pathAndQuery()) else studentRoute(it.pathAndQuery()) }
                     LaunchedEffect(link, person?.role) { link?.let { if (person != null && route == null) { link = null; openInBrowser(this@MainActivity, it) } } }
@@ -76,6 +78,8 @@ class MainActivity : ComponentActivity() {
     private fun handle(intent: Intent) {
         if (intent.getBooleanExtra(NotificationWorker.OPEN_ALERTS, false)) openAlerts = true
         if (intent.getBooleanExtra(Updater.OPEN_UPDATE, false)) openUpdate = true
+        // Only a path of our own website, never an address: other apps can start this page too.
+        intent.getStringExtra(NotificationWorker.OPEN_PATH)?.takeIf { Regex("/(?!/)[\\w/?&=.-]*").matches(it) }?.let { link = (App.of(this).session.server + it).toUri() }
         intent.data?.takeIf { it.scheme in setOf("https", "http") && it.host in LINK_HOSTS }?.let { link = it.buildUpon().scheme("https").build() }
         val back = intent.data?.takeIf { it.scheme == "ulabmms" && it.host == "signed-in" } ?: return
         signingIn = true

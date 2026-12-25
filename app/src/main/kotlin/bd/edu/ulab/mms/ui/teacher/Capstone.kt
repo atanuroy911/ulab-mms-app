@@ -26,9 +26,11 @@ import com.apollographql.apollo.api.Optional
 
 @Composable
 fun CapstoneGroupsPage(open: (String) -> Unit) = Page("Capstone", null) { m ->
+    val ways = listOf(Item(Icons.Outlined.Checklist, "Quick grade", "Mark a presentation, report or poster, group by group") { open("quickgrade") }, Item(Icons.Outlined.BarChart, "Overview", "Who has written, and what is marked") { open("overview") })
     val groups = rememberLoaded("capstone") { it.query(CapstoneGroupsQuery()).capstoneGroups }
     LoadedPage(groups, m) { all ->
         CardList {
+            item { Items(*ways.toTypedArray()) }
             if (all.isEmpty()) item { Empty(Icons.Outlined.Groups, "No capstone groups", "Groups you supervise or evaluate show up here.") }
             listOf(CapstoneRole.SUPERVISOR to "You supervise", CapstoneRole.EVALUATOR to "You evaluate").forEach { (role, title) ->
                 val mine = all.filter { it.role == role }.sortedByDescending { it.running }
@@ -56,7 +58,7 @@ fun CapstoneGroupsPage(open: (String) -> Unit) = Page("Capstone", null) { m ->
 }
 
 @Composable
-private fun rememberGroup(id: String) = rememberLoaded("group") { a -> listOfNotNull(a.query(CapstoneGroupPageQuery(id)).capstoneGroup?.groupFields) }
+internal fun rememberGroup(id: String) = rememberLoaded("group") { a -> listOfNotNull(a.query(CapstoneGroupPageQuery(id)).capstoneGroup?.groupFields) }
 
 /** A group: its marks and, for its supervisor, the journal. */
 @Composable

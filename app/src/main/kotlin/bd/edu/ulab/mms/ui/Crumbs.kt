@@ -24,7 +24,9 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import bd.edu.ulab.mms.data.Api
+import bd.edu.ulab.mms.data.OldIsFine
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.withContext
 
 /** One step of the way to a page: "CSE 2101 · Section 1", and its page. Without a page it is where you are. */
 data class Crumb(val text: String, val to: String? = null, val strong: Boolean = false)
@@ -51,7 +53,7 @@ class Crumbs(private val nav: NavHostController, private val api: Api, private v
         val now = api.changes.get()
         if (names[place] != null && asked[place] == now) return
         try {
-            name(api, place)?.let { names[place] = it; asked[place] = now }
+            withContext(OldIsFine()) { name(api, place) }?.let { names[place] = it; asked[place] = now }
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {

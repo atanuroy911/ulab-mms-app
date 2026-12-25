@@ -35,6 +35,12 @@ class SessionStore(context: Context) {
     var tokens: Tokens? = if (_person.value == null) null else readTokens()
         private set
 
+    /** Goes up when somebody signs out, so that what was on its way for them is not kept for the next. */
+    @Volatile
+    var signIns = 0
+        private set
+    var onClear: () -> Unit = {}
+
     init {
         // Restored without its key (or damaged): sign in again.
         if (_person.value != null && tokens == null) clear()
@@ -86,6 +92,11 @@ class SessionStore(context: Context) {
         get() = prefs.getString("lastNotified", null)
         set(value) = prefs.edit { putString("lastNotified", value) }
 
+    /** Teachers: what was already waiting for them the last time anybody looked, here or in the background. Null: not looked yet. */
+    var seenWaiting: Set<String>?
+        get() = prefs.getStringSet("seenWaiting", null)?.toSet()
+        set(value) = prefs.edit { putStringSet("seenWaiting", value) }
+
     /** The new version the person has already been told about. */
     var toldVersion: String?
         get() = prefs.getString("toldVersion", null)
@@ -123,11 +134,16 @@ class SessionStore(context: Context) {
         this.tokens = tokens
     }
 
+    fun seal(text: String) = encrypt(text)
+    fun unseal(text: String) = decrypt(text)
+
     fun clear() {
         tokens = null
-        prefs.edit { listOf("tokens", "role", "name", "studentId", "lastNotified", "appearance", "appearanceSent").forEach(::remove) }
+        signIns++
+        prefs.edit { listOf("tokens", "role", "name", "studentId", "lastNotified", "seenWaiting", "appearance", "appearanceSent").forEach(::remove) }
         _appearance.value = Appearance()
         _person.value = null
+        onClear()
     }
 
     // The half-finished sign-in: the browser may outlive the app.

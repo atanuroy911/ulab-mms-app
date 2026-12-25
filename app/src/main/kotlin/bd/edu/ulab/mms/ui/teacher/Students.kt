@@ -25,13 +25,24 @@ import com.apollographql.apollo.api.Optional
 fun StudentsPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("Students", back, actions = { IconButton({ open("course/$id/students/add") }) { Icon(Icons.Outlined.PersonAdd, "Add students") } }) { m ->
     val loaded = rememberLoaded("students") { it.query(CourseStudentsQuery(id)) }
     var search by rememberSaveable { mutableStateOf("") }
+    var order by rememberSaveable { mutableStateOf("id") }
     LoadedPage(loaded, m) { d ->
         val c = d.course ?: return@LoadedPage Gone()
         val q = search.trim()
-        val list = c.students.filter { q.isEmpty() || it.student.studentFields.name.contains(q, true) || it.student.studentFields.studentId.contains(q, true) }
+        val min = LocalAppInfo.current?.attendanceMinPercent ?: 0
+        val list = c.students.filter { q.isEmpty() || it.student.studentFields.name.contains(q, true) || it.student.studentFields.studentId.contains(q, true) }.let { l ->
+            // The ones to look after come first.
+            when (order) { "name" -> l.sortedBy { it.student.studentFields.name }; "marks" -> l.sortedBy { if (it.markedWeight > 0) it.total / it.markedWeight else 2.0 }; "attendance" -> l.sortedBy { it.attendance.percent ?: 101.0 }; else -> l }
+        }
         CardList {
             if (c.students.isEmpty()) item { Empty(Icons.Outlined.Groups, "No students yet", "Paste your class list to add everyone at once."); Button({ open("course/$id/students/add") }, Modifier.fillMaxWidth()) { Text("Add students") } }
-            else item { TextBox(search, { search = it }, "Find by name or ID", icon = Icons.Outlined.Search) }
+            else item {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    TextBox(search, { search = it }, "Find by name or ID", icon = Icons.Outlined.Search)
+                    if (c.students.size > 1) Choice(listOf("id" to "ID", "name" to "Name", "marks" to "Marks", "attendance" to "Attendance"), order) { order = it }
+                }
+            }
+            if (order == "marks" || order == "attendance") item { Quiet("Lowest first.") }
             if (list.isEmpty() && q.isNotEmpty()) item { Quiet("Nobody matches \"$q\".") }
             items(list.size, { list[it].student.studentFields.recordId }) { i ->
                 val s = list[i]
@@ -39,7 +50,7 @@ fun StudentsPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("S
                 Block(onClick = { open("course/$id/student/${who.recordId}") }) {
                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                         Initials(who.name)
-                        Line(who.name, s.grade?.let { "${number(s.total)} · $it" } ?: "${number(s.total)} of ${number(s.markedWeight)}", Modifier.weight(1f), detail = who.studentId + if (s.probation) " · on probation" else "")
+                        Line(who.name, s.grade?.let { "${number(s.total)} · $it" } ?: "${number(s.total)} of ${number(s.markedWeight)}", Modifier.weight(1f), detail = who.studentId + (if (s.probation) " · on probation" else "") + (s.attendance.percent?.takeIf { order == "attendance" || it < min }?.let { " · attendance ${number(it)}%" } ?: ""))
                     }
                 }
             }

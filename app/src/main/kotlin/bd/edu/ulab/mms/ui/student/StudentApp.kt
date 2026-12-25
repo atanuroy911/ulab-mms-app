@@ -41,6 +41,7 @@ import bd.edu.ulab.mms.ui.under
 import bd.edu.ulab.mms.ui.MePage
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Tab
+import bd.edu.ulab.mms.ui.ReportPage
 import bd.edu.ulab.mms.ui.TabbedApp
 import bd.edu.ulab.mms.ui.tab
 import bd.edu.ulab.mms.ui.toTab
@@ -78,7 +79,8 @@ fun StudentApp(openAlerts: Boolean, onAlertsOpened: () -> Unit, link: String?, o
         tab("exams") { QuickExamsPage(nav::navigate) }
         tab("capstone") { CapstoneTab(openGroup = { nav.navigate("capstone/$it") }, openPeer = { nav.navigate("peer/$it") }) { id, week -> nav.navigate("capstone/$id/$week") } }
         under(crumbs, "alerts", way = { emptyList() }) { AlertsPage(back, { if (it in TABS) nav.toTab(it) else nav.navigate(it) }, onRead = { unread = 0 }) }
-        under(crumbs, "me", way = { emptyList() }) { Page("Account", back) { m -> MePage(m) { nav.navigate("look") } } }
+        under(crumbs, "me", way = { emptyList() }) { Page("Account", back) { m -> MePage(m, { nav.navigate("report") }) { nav.navigate("look") } } }
+        under(crumbs, "report", way = { listOf(Crumb("Account", "me")) }) { ReportPage(back) }
         under(crumbs, "look", way = { listOf(Crumb("Account", "me")) }) { AppearancePage(back) }
         under(crumbs, "course/{id}", { "course/" + it.about }, way = { listOf(Crumb("Courses", "courses"), Crumb(crumbs.of(it!!) ?: "Class", strong = true)) }) { MyCoursePage(it.about, back) }
         under(crumbs, "capstone/{id}", { "capstone/" + it.about }, way = { listOf(Crumb("Capstone", "capstone"), Crumb(crumbs.of(it!!) ?: "Group", null, strong = true)) }) { e ->

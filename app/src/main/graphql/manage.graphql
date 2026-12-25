@@ -1,6 +1,6 @@
 # Running a course and a capstone group: what 1.2 brought into the app.
 query TeacherHome {
-  courses { id code name section type finished studentCount classTime classRoom classDays openClass { id present late } }
+  courses { id code name section type finished studentCount classTime classRoom classDays openClass { id present late } todayClass { id open present late absent } }
   attention { id kind where text action courseId path }
 }
 
@@ -62,13 +62,13 @@ query QuickExamPage($courseId: ID!, $id: ID!) {
     quickExam(id: $id) {
       id title status availability questions outOf minutes opensAt closesAt marksColumn started submitted toMark setup { problems paper { sets { questions { type } } } }
       papers { student { ...StudentFields } state score outOf toMark warnings }
-      questionResults { set number shown { ...Rich } answered right toMark written }
+      questionResults { set setIndex free number shown { ...Rich } answered right toMark written }
     }
   }
 }
 
 query QuickPaperPage($courseId: ID!, $id: ID!, $studentId: ID!) {
-  course(id: $courseId) { id quickExam(id: $id) { id paper(studentRecordId: $studentId) { ...Paper } } }
+  course(id: $courseId) { id quickExam(id: $id) { id papers { student { recordId } state } paper(studentRecordId: $studentId) { ...Paper } } }
 }
 
 query CourseFiles($id: ID!) { course(id: $id) { id code files { name detail kind path page } } me { signature } }

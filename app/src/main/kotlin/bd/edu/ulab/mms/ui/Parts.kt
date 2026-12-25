@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBackIos
+import androidx.compose.material.icons.outlined.CloudOff
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
@@ -48,6 +49,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.semantics.heading
@@ -155,6 +157,20 @@ fun Notice(text: String, modifier: Modifier = Modifier) =
         }
     }
 
+/** Not a mistake, only good to know: what is shown is older. */
+@Composable
+fun Offline(text: String) = Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp).clip(corner(12.dp)).background(MaterialTheme.colorScheme.surfaceContainerHigh).padding(12.dp), Arrangement.spacedBy(10.dp), Alignment.CenterVertically) {
+    Icon(Icons.Outlined.CloudOff, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
+    Text(text, style = MaterialTheme.typography.bodyMedium)
+}
+
+/** How many classes in a row bring attendance back to [min] percent; null when it is there already, or can't get there. */
+fun classesToGo(classes: Int, attended: Int, min: Int): Int? {
+    if (min >= 100 || attended * 100 >= min * classes) return null
+    val short = min * classes - attended * 100
+    return (short + 99 - min) / (100 - min)
+}
+
 /** Attendance so far, and whether it is under the university's minimum. */
 @Composable
 fun AttendanceBar(classes: Int, attended: Int, percent: Double?, min: Int) {
@@ -166,7 +182,8 @@ fun AttendanceBar(classes: Int, attended: Int, percent: Double?, min: Int) {
             Text("${number(percent)}%", style = MaterialTheme.typography.bodyMedium, fontWeight = FontWeight.Medium, color = if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
         }
         Bar((percent / 100).toFloat(), if (low) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
-        if (low) Text("Below the $min% needed", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
+        val go = if (low) classesToGo(classes, attended, min)?.takeIf { it <= 15 } else null
+        if (low) Text("Below the $min% needed" + if (go != null) " · coming to the next ${if (go == 1) "class" else "$go classes"} brings it back" else "", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
     }
 }
 

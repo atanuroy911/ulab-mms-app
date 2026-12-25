@@ -53,6 +53,7 @@ fun QuickExamScreen(id: String, quickId: String, back: () -> Unit, open: (String
     val web = rememberWeb()
     var deleting by rememberSaveable { mutableStateOf(false) }
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var freeing by rememberSaveable { mutableIntStateOf(-1) }
     var asking by rememberSaveable { mutableStateOf<QuickExamAction?>(null) }
     val loaded = rememberLoaded("quickExam") { it.query(QuickExamPageQuery(id, quickId)) }
     LoadedPage(loaded, m) { d ->
@@ -105,10 +106,17 @@ fun QuickExamScreen(id: String, quickId: String, back: () -> Unit, open: (String
                 Block {
                     Quiet("Question ${q.number}")
                     RichText(q.shown.rich)
+                    if (q.free) Tag("Everyone gets its marks")
                     if (q.written) Quiet("${q.answered} answered · ${q.toMark} to mark")
                     else { Quiet("${q.right} of ${q.answered} right"); if (q.answered > 0) Bar(q.right / q.answered.toFloat(), if (q.right * 2 >= q.answered) MaterialTheme.colorScheme.good else MaterialTheme.colorScheme.warn) }
+                    if (e.status != QuickExamStatus.DRAFT) Link(if (q.free) "Mark it as usual again" else "Something wrong with it?") { freeing = i }
                 }
             }
+        }
+        e.questionResults.getOrNull(freeing)?.let { q ->
+            val free = { on: Boolean -> freeing = -1; act.run { api.change(FreeQuickQuestionMutation(id, quickId, q.setIndex, q.number, on)); loaded.refresh(pulled = true); say("Done") } }
+            if (q.free) Ask("Mark question ${q.number} as usual?", "Everyone gets the marks for their own answer again.", "As usual", { free(false) }, { freeing = -1 })
+            else Ask("Give everyone question ${q.number}'s marks?", "For a question that was wrong or unclear. Whatever they answered, they get its full marks. You can take this back.", "Give the marks", { free(true) }, { freeing = -1 })
         }
         if (deleting) Ask("Delete ${e.title}?", "Its questions are gone for good.", "Delete", { deleting = false; act.run { api.change(DeleteQuickExamMutation(id, quickId)); back(); say("Deleted") } }, { deleting = false })
         asking?.let { a ->
@@ -124,17 +132,42 @@ fun QuickExamScreen(id: String, quickId: String, back: () -> Unit, open: (String
     }
 }
 
+private class PaperNow(val paper: Paper, val state: String)
+
 @Composable
 fun PaperPage(id: String, quickId: String, recordId: String, back: () -> Unit) {
     val api = App.of(LocalContext.current).api
     val say = LocalSay.current
     val act = rememberAct()
-    val loaded = rememberLoaded("paper") { a -> listOfNotNull(a.query(QuickPaperPageQuery(id, quickId, recordId)).course?.quickExam?.paper?.paper) }
+    val loaded = rememberLoaded("paper") { a -> listOfNotNull(a.query(QuickPaperPageQuery(id, quickId, recordId)).course?.quickExam?.let { e -> e.paper?.paper?.let { p -> PaperNow(p, e.papers.find { it.student.recordId == recordId }?.state.orEmpty()) } }) }
+    var menu by remember { mutableStateOf(false) }
+    var doing by rememberSaveable { mutableStateOf<QuickPaperAction?>(null) }
+    val state = loaded.data?.firstOrNull()?.state
     var marking by rememberSaveable { mutableStateOf<Int?>(null) }
-    Page(loaded.data?.firstOrNull()?.student?.studentFields?.name ?: "Paper", back) { m ->
+    val name = loaded.data?.firstOrNull()?.paper?.student?.studentFields?.name
+    fun go(a: QuickPaperAction, reason: String? = null) = act.run {
+        api.change(QuickPaperDoMutation(id, quickId, recordId, a, Optional.presentIfNotNull(reason)))
+        doing = null
+        say(when (a) { QuickPaperAction.RETAKE -> "They can start again"; QuickPaperAction.HAND_IN -> "Handed in"; QuickPaperAction.CANCEL -> "Cancelled"; else -> "Their paper counts again" })
+        if (a == QuickPaperAction.RETAKE) back() else loaded.refresh(pulled = true)
+    }
+    Page(name ?: "Paper", back, actions = {
+        if (state != null) {
+            IconButton({ menu = true }, enabled = !act.busy) { Icon(Icons.Outlined.MoreVert, "More") }
+            DropdownMenu(menu, { menu = false }) {
+                val choose = { a: QuickPaperAction -> menu = false; doing = a }
+                if (state == "in progress" || state == "time up") DropdownMenuItem({ Text("Hand it in for them") }, { choose(QuickPaperAction.HAND_IN) })
+                if (state == "cancelled") DropdownMenuItem({ Text("Count this paper again") }, { choose(QuickPaperAction.RESTORE) })
+                else DropdownMenuItem({ Text("Cancel this paper") }, { choose(QuickPaperAction.CANCEL) })
+                DropdownMenuItem({ Text("Let them take it again") }, { choose(QuickPaperAction.RETAKE) })
+            }
+        }
+    }) { m ->
         LoadedPage(loaded, m) { found ->
-            val p = found.firstOrNull() ?: return@LoadedPage Gone()
+            val p = found.firstOrNull()?.paper ?: return@LoadedPage Gone()
             CardList {
+                if (act.error != null && marking == null && doing != QuickPaperAction.CANCEL) item { Wrong(act) }
+                if (state == "cancelled") item { Notice("This paper is cancelled and counts as 0.") }
                 item { Block { Line("Score", "${number(p.score)} / ${number(p.outOf)}", detail = if (!p.submitted) "Not handed in yet" else if (p.toMark > 0) "${count(p.toMark, "answer")} to mark" else null) } }
                 items(p.answers.size, { p.answers[it].position }) { i ->
                     val a = p.answers[i]
@@ -155,6 +188,13 @@ fun PaperPage(id: String, quickId: String, recordId: String, back: () -> Unit) {
                     }
                 }
             }
+            when (doing) {
+                null -> {}
+                QuickPaperAction.CANCEL -> CancelSheet(name.orEmpty(), act, { doing = null }) { go(QuickPaperAction.CANCEL, it) }
+                QuickPaperAction.RETAKE -> Ask("Let $name take it again?", "This paper and its marks are thrown away for good. They start with a new one.", "Throw it away", { doing = null; go(QuickPaperAction.RETAKE) }, { doing = null })
+                QuickPaperAction.HAND_IN -> Ask("Hand it in for $name?", "They can't write any more. What they have answered is marked.", "Hand it in", { doing = null; go(QuickPaperAction.HAND_IN) }, { doing = null })
+                else -> Ask("Count this paper again?", "$name gets the marks of their answers back.", "Count it", { doing = null; go(QuickPaperAction.RESTORE) }, { doing = null })
+            }
             p.answers.find { it.position == marking }?.let { a ->
                 Sheet("Mark this answer", { marking = null }) {
                     var mark by remember { mutableStateOf(a.points?.takeIf { !a.pending }?.let(::number).orEmpty()) }
@@ -165,11 +205,20 @@ fun PaperPage(id: String, quickId: String, recordId: String, back: () -> Unit) {
                     a.pictures.forEach { ExamPicture(it) }
                     Field("Mark out of ${number(a.outOf)}", mark, decimal = true, wrong = mark.isNotEmpty() && n == null) { mark = it }
                     Field("Feedback (optional)", note, lines = 3) { note = it }
-                    Button({ act.run { loaded.set(listOf(api.change(MarkQuickAnswerMutation(id, quickId, recordId, a.position, Optional.present(n), Optional.present(note.trim()))).markQuickAnswer.paper)); marking = null; say("Saved") } }, Modifier.fillMaxWidth(), n != null && !act.busy) { Text("Save") }
+                    Button({ act.run { loaded.set(listOf(PaperNow(api.change(MarkQuickAnswerMutation(id, quickId, recordId, a.position, Optional.present(n), Optional.present(note.trim()))).markQuickAnswer.paper, state.orEmpty()))); marking = null; say("Saved") } }, Modifier.fillMaxWidth(), n != null && !act.busy) { Text("Save") }
                 }
             }
         }
     }
+}
+
+@Composable
+private fun CancelSheet(name: String, act: Act, close: () -> Unit, cancel: (String) -> Unit) = Sheet("Cancel $name's paper?", close) {
+    var why by rememberSaveable { mutableStateOf("") }
+    Wrong(act)
+    Quiet("It counts as 0. Their answers are kept, and you can take this back.")
+    Field("Reason (optional, the student sees it)", why, lines = 2) { why = it }
+    Button({ cancel(why.trim()) }, Modifier.fillMaxWidth(), !act.busy) { Text("Cancel the paper") }
 }
 
 @Composable

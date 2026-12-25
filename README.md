@@ -10,22 +10,26 @@ One native app (Kotlin, Jetpack Compose) for students and teachers. It talks to 
 
 | Students | Teachers |
 | --- | --- |
-| Home: attendance, open exams, what needs attention | Home: today's classes with one button to start each, and what is waiting |
-| Courses, marks, class figures, grade as far as the teacher shows it | Courses: add, change, finish, archive; exams and weights with a check that they make 100 |
-| Check in by scanning the code, also the live one and with the location check | Attendance: the code full screen with a live count, or by hand for one or everyone |
-| Updates, on the phone too (looked for about every 30 minutes) | Students: paste a class list, status, probation, each student's marks |
-| Project group: make, join, name, leave | Marks with COs, one table of all marks, CO-PO attainment |
-| Capstone group, title, grade, weekly journal | Project groups and rubric scores; quick exam results and marking written answers |
+| Home: today's classes with a check-in button once one is open, attendance, open exams | Home: today's classes with one button to start each, who came, and what is waiting (on the phone too, looked for every two hours by day) |
+| Courses, marks, class figures, grade as far as the teacher shows it, how many classes bring attendance back | Courses: add, change, finish, archive; exams and weights with a check that they make 100 |
+| Check in by scanning the code, also the live one and with the location check | Attendance: the code full screen with a live count, or by hand; for an earlier day too; delete a class; check-in settings (live code, place, coming late) |
+| Updates, on the phone too (looked for about every 30 minutes) | Students: paste a class list, status, probation, each student's marks; sorted by marks or attendance |
+| Project group: make, join, name, leave | Marks with COs, find a student, only those not marked, take a mark away; mark tools (attendance marks, missed quizzes, grace, another scale), each shown before it is done; one table of all marks, CO-PO attainment |
+| Capstone group, title, grade, weekly journal | Project groups and rubric scores; quick exam results, marking written answers, taking it again, cancelling a paper, a question that was wrong |
 | Quick exams: take them here, with every kind of question, photos of work, a calculator and a code runner; the result afterwards | Quick exams: write them card by card or paste many at once, settings, publish, results, mark written answers |
 | Capstone peer review | Marks by CO or question by question; CO-PO mapping and CO marks |
-| | Capstone: marks by rubric, read and review journals, reminders |
-| | Course file and marks to open or share, reports to print, import a course, signature, resources, sent mail |
+| | Capstone: marks by rubric, quick grade for any group, overview, read and review journals, reminders |
+| | Course file and marks to open or share, reports to print, grade changes after finishing with their forms, import a course, signature, resources, sent mail |
+| Report a problem | Search; report a problem |
 
 Links in the website's emails open in the app: its pages for courses, quick exams and the capstone. Anything the app has no page
 for opens in the browser.
 
-Still on the website, one tap away and signed in: running the checks on practical answers, the capstone's quick grade and overview,
-passkeys, security and AI assistant settings, and everything for admins and coordinators.
+Still on the website, one tap away and signed in: running the checks on practical answers, passkeys, security and AI assistant
+settings, and everything for admins and coordinators.
+
+Without a connection the main pages show what they had last, and from when. A long press on the app's icon goes straight to checking in,
+the courses or the search.
 
 A letter grade shows only once every part of the grade has marks.
 
@@ -81,8 +85,10 @@ Publish the website first when its API changed: until it runs that version, new 
   answer as it is given, keeps what isn't confirmed yet on the phone (`data/ExamAnswers.kt`, gone once saved), and records leaving the
   exam like the website does. No screenshots and no overlays while a guarded paper is open. Maths is shown with KaTeX's fonts
   (`licenses/KaTeX-MIT.txt`) in views without scripts; practical answers run in the website's own workers (`assets/exam/runner.html`).
-- Emails, phone numbers and photos are not in the API. Nothing from the server is stored on the phone except the person's name and ID,
-  the logo (`data/Brand.kt`), unsent exam answers and peer review drafts, and files people download (`data/Files.kt`, in the app's cache).
+- Emails, phone numbers and photos are not in the API. What is stored on the phone: the person's name and ID, the logo
+  (`data/Brand.kt`), unsent exam answers and peer review drafts, files people download (`data/Files.kt`, in the app's cache), and the last
+  answers of the pages that only show something (`data/Kept.kt`): encrypted with the same key as the tokens, left out of backups, not
+  shown after 14 days, deleted when signing out. Pages with a form are never among them, so old settings can't be saved over new ones.
 - **Where you are** (`ui/Crumbs.kt`): the line under the title. Tapping a step leaves through the page's own way out, so one with unsaved
   work asks first (`careful` in `ui/Parts.kt`).
 - **Look**: `ui/Skins.kt` has the website's designs, accents and backgrounds (`lib/appearance.ts` and the stylesheets in `ulab-mms`),

@@ -4,15 +4,9 @@ import bd.edu.ulab.mms.ui.corner
 import bd.edu.ulab.mms.ui.LocalTabsHeight
 import androidx.compose.foundation.background
 import android.Manifest
-import android.annotation.SuppressLint
-import android.content.Context
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.location.Location
-import android.location.LocationManager
 import android.net.Uri
-import android.os.Build
-import android.os.CancellationSignal
 import android.provider.Settings
 import android.util.Size
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -56,18 +50,21 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.ContextCompat
-import androidx.core.location.LocationManagerCompat
 import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.CheckInLink
+import bd.edu.ulab.mms.data.has
+import bd.edu.ulab.mms.data.locate
 import bd.edu.ulab.mms.graphql.CheckInInfoQuery
 import bd.edu.ulab.mms.graphql.CheckInMutation
 import bd.edu.ulab.mms.graphql.type.LocationInput
@@ -84,11 +81,8 @@ import com.google.zxing.NotFoundException
 import com.google.zxing.PlanarYUVLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import java.util.concurrent.Executors
-import kotlin.coroutines.resume
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.suspendCancellableCoroutine
-import kotlinx.coroutines.withTimeoutOrNull
 
 private sealed interface Scan {
     data object Looking : Scan
@@ -96,8 +90,6 @@ private sealed interface Scan {
     data class Done(val course: String, val message: String, val late: Boolean) : Scan
     data class Failed(val message: String) : Scan
 }
-
-private fun has(context: Context, permission: String) = ContextCompat.checkSelfPermission(context, permission) == PackageManager.PERMISSION_GRANTED
 
 /** Point the phone at the code on the screen; the rest happens on its own. */
 @Composable
@@ -115,6 +107,10 @@ fun CheckInPage(onDone: () -> Unit) = Page("Check in", null) { m ->
     }
     var locationAnswer by remember { mutableStateOf<CompletableDeferred<Unit>?>(null) }
     val askLocation = rememberLauncherForActivityResult(ActivityResultContracts.RequestMultiplePermissions()) { locationAnswer?.complete(Unit) }
+
+    // Felt as well as seen: in a full room nobody reads the screen twice.
+    val haptics = LocalHapticFeedback.current
+    LaunchedEffect(scan) { if (scan is Scan.Done) haptics.performHapticFeedback(HapticFeedbackType.Confirm) else if (scan is Scan.Failed) haptics.performHapticFeedback(HapticFeedbackType.Reject) }
 
     fun found(text: String) {
         if (scan != Scan.Looking) return
@@ -232,25 +228,5 @@ private fun read(reader: MultiFormatReader, image: ImageProxy): String? {
         null
     } finally {
         reader.reset()
-    }
-}
-
-/** Where the phone is, or null when it won't say in time (the live code would run out). */
-@SuppressLint("MissingPermission")
-private suspend fun locate(context: Context): Location? {
-    if (!has(context, Manifest.permission.ACCESS_FINE_LOCATION) && !has(context, Manifest.permission.ACCESS_COARSE_LOCATION)) return null
-    val manager = context.getSystemService(LocationManager::class.java)
-    val on = manager.getProviders(true)
-    val provider = listOfNotNull(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) LocationManager.FUSED_PROVIDER else null, LocationManager.GPS_PROVIDER, LocationManager.NETWORK_PROVIDER).firstOrNull { it in on } ?: return null
-    return withTimeoutOrNull(8_000) {
-        suspendCancellableCoroutine { next ->
-            val cancel = CancellationSignal()
-            next.invokeOnCancellation { cancel.cancel() }
-            try {
-                LocationManagerCompat.getCurrentLocation(manager, provider, cancel, ContextCompat.getMainExecutor(context)) { if (next.isActive) next.resume(it) }
-            } catch (_: SecurityException) {
-                next.resume(null)
-            }
-        }
     }
 }

@@ -12,6 +12,7 @@ import com.apollographql.apollo.exception.ApolloNetworkException
 import java.io.File
 import java.util.concurrent.atomic.AtomicInteger
 import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -28,7 +29,7 @@ class ApiException(message: String, val code: String? = null, val reason: String
 }
 
 /** The website's GraphQL API, as the person signed in on this phone. */
-class Api(private val session: SessionStore) {
+class Api(private val session: SessionStore, private val kept: Kept) {
     private var made: Pair<String, ApolloClient>? = null
     private val refreshing = Mutex()
 
@@ -42,7 +43,15 @@ class Api(private val session: SessionStore) {
         return ApolloClient.Builder().serverUrl("$server/api/graphql").build().also { made = server to it }
     }
 
-    suspend fun <D : Query.Data> query(query: Query<D>): D = signedIn(query)
+    suspend fun <D : Query.Data> query(query: Query<D>): D =
+        try {
+            signedIn(query).also { kept.save(query, it) }
+        } catch (e: ApiException) {
+            val old = currentCoroutineContext()[OldIsFine]
+            val (data, at) = (if (e.offline && old != null && session.tokens != null) kept.read(query) else null) ?: throw e
+            old?.at = minOf(old.at ?: at, at)
+            data
+        }
 
     suspend fun <D : Mutation.Data> change(mutation: Mutation<D>): D =
         try {

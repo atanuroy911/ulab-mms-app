@@ -27,15 +27,21 @@ import androidx.lifecycle.viewmodel.compose.viewModel
 import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.Api
 import bd.edu.ulab.mms.data.ApiException
+import bd.edu.ulab.mms.data.OldIsFine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.time.Instant
 
 /** What a page shows, kept while the page is in the back stack; loads again when it may be out of date. */
 class Loaded<T : Any>(private val api: Api, private val load: suspend (Api) -> T) : ViewModel() {
     var data by mutableStateOf<T?>(null)
         private set
     var error by mutableStateOf<String?>(null)
+        private set
+    /** No connection: this is what was here then. Null: it is new. */
+    var old by mutableStateOf<Long?>(null)
         private set
     var pulling by mutableStateOf(false)
         private set
@@ -54,10 +60,12 @@ class Loaded<T : Any>(private val api: Api, private val load: suspend (Api) -> T
         job = viewModelScope.launch {
             val before = api.changes.get()
             try {
-                data = load(api)
-                error = null
-                at = System.currentTimeMillis()
-                changes = before
+                val fine = OldIsFine()
+                val got = withContext(fine) { load(api) }
+                // Without a connection the page keeps what it shows: that is at least as new.
+                if (fine.at == null || data == null) data = got
+                if (fine.at == null) { error = null; old = null; at = System.currentTimeMillis(); changes = before }
+                else if (old == null) old = fine.at?.coerceAtLeast(at)
             } catch (e: CancellationException) {
                 throw e
             } catch (e: ApiException) {
@@ -72,6 +80,7 @@ class Loaded<T : Any>(private val api: Api, private val load: suspend (Api) -> T
     fun set(new: T) {
         data = new
         error = null
+        old = null
         at = System.currentTimeMillis()
         changes = api.changes.get()
     }
@@ -97,6 +106,7 @@ fun <T : Any> LoadedPage(loaded: Loaded<T>, modifier: Modifier = Modifier, conte
         val error = loaded.error
         when {
             data != null -> Column(Modifier.fillMaxSize()) {
+                loaded.old?.let { Offline("No connection. This is from ${moment(Instant.ofEpochMilli(it).toString())}.") }
                 if (error != null) Notice("$error Showing what was here before.", Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
                 content(data)
             }

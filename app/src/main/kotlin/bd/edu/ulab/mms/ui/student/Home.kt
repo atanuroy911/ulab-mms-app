@@ -30,6 +30,10 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.data.startMinutes
+import java.time.LocalDate
+import java.time.format.TextStyle
+import java.util.Locale
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.graphql.StudentHomeQuery
 import bd.edu.ulab.mms.graphql.fragment.QuickExamFields
@@ -75,6 +79,8 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
             val soon = exams.filter { it.canStart() || it.state == QuickExamState.UPCOMING }
             val group = d.myCapstone.firstOrNull { it.running }
             val percents = now.mapNotNull { it.attendance.percent }
+            val name = LocalDate.now().dayOfWeek.getDisplayName(TextStyle.FULL, Locale.ENGLISH)
+            val today = now.filter { !it.withdrawn && (name in it.meets || it.checkInOpen) }.sortedWith(compareBy({ !it.checkInOpen }, { startMinutes(it.classTime) ?: Int.MAX_VALUE }))
             CardList {
                 item {
                     Quiet("Here's where you stand this semester.", Modifier.padding(bottom = 4.dp))
@@ -88,7 +94,9 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
                     )
                 }
                 item { UpdateBanner() }
-                item { Items(Item(Icons.Outlined.QrCodeScanner, "Check in to class", "Scan the code your teacher is showing") { toTab("checkin") }) }
+                if (today.isEmpty()) item { Items(Item(Icons.Outlined.QrCodeScanner, "Check in to class", "Scan the code your teacher is showing") { toTab("checkin") }) }
+                else item { Heading("Today") }
+                items(today.size, { "t${today[it].id}" }) { TodayClass(today[it], open) { toTab("checkin") } }
                 if (soon.isNotEmpty()) item { Heading("Needs your attention") }
                 items(soon.size) { QuickExamCard(soon[it], open) }
                 item { Heading("This semester") }
@@ -98,6 +106,19 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
         }
     }
 }
+
+@Composable
+private fun TodayClass(c: StudentHomeQuery.MyCourse, open: (String) -> Unit, scan: () -> Unit) =
+    Block(onClick = { open("course/${c.id}") }, color = if (c.checkInOpen) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceContainerLow) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {
+            CourseIcon(c.type == CourseType.LAB)
+            Column(Modifier.weight(1f)) {
+                Text(c.name, style = MaterialTheme.typography.titleMedium)
+                Quiet(listOfNotNull(c.classTime, c.classRoom?.let { "Room $it" }).joinToString(" · ").ifEmpty { c.code })
+            }
+        }
+        if (c.checkInOpen) Button(scan, Modifier.fillMaxWidth()) { Icon(Icons.Outlined.QrCodeScanner, null); Text("  Check in now") }
+    }
 
 @Composable
 fun MyCoursesPage(open: (String) -> Unit) = Page("My courses", null) { m ->

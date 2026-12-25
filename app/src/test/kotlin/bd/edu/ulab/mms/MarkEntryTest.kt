@@ -20,6 +20,15 @@ class MarkEntryTest {
         assertTrue(MarkEntry.read(listOf("5", "5", "1"), 2, 10.0) is MarkEntry.Wrong)
     }
 
+    @Test fun `emptied boxes take the mark away, and a zero does not`() {
+        assertEquals(MarkEntry.Clear, MarkEntry.read(listOf(" "), 0, 10.0))
+        assertEquals(MarkEntry.Clear, MarkEntry.read(listOf("", "", ""), 2, 10.0))
+        assertEquals(MarkEntry.Clear, MarkEntry.read(listOf("", ""), 0, 10.0, questions = 2))
+        assertEquals(MarkEntry.Mark(0.0, null, null), MarkEntry.read(listOf("0"), 0, 10.0))
+        assertTrue(MarkEntry.read(listOf("", "", "1"), 2, 10.0) is MarkEntry.Wrong)
+        assertTrue(MarkEntry.read(listOf("1", ""), 0, 10.0, questions = 2) is MarkEntry.Wrong)
+    }
+
     @Test fun `what is saved fills the boxes`() {
         assertEquals(listOf("7.25"), MarkEntry.boxes(0, 7.25, null, null))
         assertEquals(listOf("1", "2.5", ""), MarkEntry.boxes(2, 3.5, listOf(1.0, 2.5), null))

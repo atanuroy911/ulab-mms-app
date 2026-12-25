@@ -1,5 +1,5 @@
 query StudentHome {
-  myCourses { id code name section term type teacher withdrawn past attendance { classes attended percent } }
+  myCourses { id code name section term type teacher withdrawn past classTime classRoom meets checkInOpen attendance { classes attended percent } }
   myCapstone { groupId session running title }
   myQuickExams { ...QuickExamFields }
   myNotifications(limit: 1) { unread }

@@ -1,0 +1,41 @@
+# What 1.3 brought into the app: the mark tools, check-in settings, grade changes, one student's quick exam,
+# capstone quick grading and overview, search, reporting a problem.
+query MarkToolPreview($id: ID!, $tool: MarkToolInput!) {
+  course(id: $id) {
+    id
+    markTool(tool: $tool) { token wholeClass skipped changes { student { ...StudentFields } examId exam outOf before after detail } }
+  }
+}
+mutation ApplyMarkTool($id: ID!, $tool: MarkToolInput!, $token: String!, $only: [ID!]) { applyMarkTool(courseId: $id, tool: $tool, token: $token, only: $only) { changed refused } }
+
+query CheckInSettings($id: ID!) { course(id: $id) { id archived checkIn { ...CheckInFields } } }
+mutation SaveCheckIn($id: ID!, $settings: CheckInSettingsInput!) { saveCheckIn(courseId: $id, settings: $settings) { id } }
+fragment CheckInFields on CheckInSettings { liveCode seconds location ownPlace radius lateMinutes latePenalty }
+
+mutation DeleteClass($id: ID!, $classId: ID!) { deleteClass(courseId: $id, classId: $classId) { id } }
+
+query GradeChanges($id: ID!) {
+  course(id: $id) { id code gradeChanges { id student { ...StudentFields } from to fromTotal toTotal reason sentAt again form } }
+  me { signature }
+}
+mutation ExplainGradeChange($id: ID!, $recordId: ID!, $reason: String!) { explainGradeChange(courseId: $id, studentRecordId: $recordId, reason: $reason) { id } }
+mutation SendGradeChanges($id: ID!, $recordIds: [ID!]!) { sendGradeChanges(courseId: $id, studentRecordIds: $recordIds) { id } }
+
+mutation QuickPaperDo($courseId: ID!, $id: ID!, $studentId: ID!, $action: QuickPaperAction!, $reason: String) {
+  quickPaperAction(courseId: $courseId, quickExamId: $id, studentRecordId: $studentId, action: $action, reason: $reason) { id }
+}
+mutation FreeQuickQuestion($courseId: ID!, $id: ID!, $setIndex: Int!, $number: Int!, $free: Boolean!) {
+  freeQuickQuestion(courseId: $courseId, quickExamId: $id, setIndex: $setIndex, number: $number, free: $free) { id }
+}
+
+query QuickGrade { quickGrade { id name groups { id track number title supervisor members role parts { part name outOf done started others } } } }
+query CapstoneOverview($sessionId: ID) {
+  capstoneOverview(sessionId: $sessionId) {
+    sessions { id name } sessionId currentWeek weeks { week due upcoming }
+    groups { id name title role students marked members { id studentId name written waiting peerReviewSent } }
+  }
+}
+
+query Search($text: String!) { search(text: $text) { id kind title detail courseId recordId groupId } }
+query Attention { attention { id where text path } }
+mutation ReportProblem($idea: Boolean!, $text: String!, $app: String!) { reportProblem(idea: $idea, text: $text, app: $app) }

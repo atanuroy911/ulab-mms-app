@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
@@ -53,7 +54,7 @@ private val DESIGNATIONS = listOf("Lecturer", "Senior Lecturer", "Assistant Prof
 
 /** Who is signed in, how the app looks, and where else they are signed in. */
 @Composable
-fun MePage(modifier: Modifier = Modifier, openLook: () -> Unit) {
+fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -> Unit) {
     val context = LocalContext.current
     val app = App.of(context)
     val say = LocalSay.current
@@ -98,13 +99,14 @@ fun MePage(modifier: Modifier = Modifier, openLook: () -> Unit) {
         item { Heading("App") }
         item {
             Items(
-                Item(Icons.Outlined.Notifications, "Notifications", if (notify) "On" else "Off - tap to turn on") {
+                Item(Icons.Outlined.Notifications, "Notifications", if (notify) { if (teacher) "On: what starts waiting for you" else "On" } else "Off - tap to turn on") {
                     if (!notify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && app.session.askedNotify.not()) { app.session.askedNotify = true; ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
                 },
                 Item(Icons.Outlined.SystemUpdate, "Check for updates", "You have version ${BuildConfig.VERSION_NAME}") {
                     act.run { app.updater.check(now = true); say(app.updater.newer?.let { "Version $it is ready" } ?: "You have the newest version") }
                 },
+                Item(Icons.Outlined.BugReport, "Report a problem", "Or tell us what would help", onClick = openReport),
                 Item(Icons.Outlined.Settings, if (teacher) "More settings" else "The website", if (teacher) "Security, passkeys, AI assistants" else "The same account, in the browser", web = true) { web(if (teacher) "/settings" else "/student/dashboard") },
             )
         }

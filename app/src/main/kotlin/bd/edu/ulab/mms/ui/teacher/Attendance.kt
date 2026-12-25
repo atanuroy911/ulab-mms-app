@@ -15,7 +15,11 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
@@ -47,6 +51,7 @@ import bd.edu.ulab.mms.App
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.graphql.CheckInCodeQuery
 import bd.edu.ulab.mms.graphql.ClassDayRecordsQuery
+import bd.edu.ulab.mms.graphql.DeleteClassMutation
 import bd.edu.ulab.mms.graphql.SetAttendanceForAllMutation
 import bd.edu.ulab.mms.graphql.SetAttendanceMutation
 import bd.edu.ulab.mms.graphql.type.AttendanceStatus
@@ -56,6 +61,7 @@ import bd.edu.ulab.mms.ui.CardList
 import bd.edu.ulab.mms.ui.Figures
 import bd.edu.ulab.mms.ui.Initials
 import bd.edu.ulab.mms.ui.LoadedPage
+import bd.edu.ulab.mms.ui.LocalSay
 import bd.edu.ulab.mms.ui.Notice
 import bd.edu.ulab.mms.ui.Page
 import bd.edu.ulab.mms.ui.Quiet
@@ -141,12 +147,14 @@ private val STATUSES = listOf(AttendanceStatus.PRESENT to "Present", AttendanceS
 /** One class: everyone, one tap each. */
 @Composable
 fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
+    val say = LocalSay.current
     val api = App.of(LocalContext.current).api
     val loaded = rememberLoaded("class") { a -> listOfNotNull(a.query(ClassDayRecordsQuery(courseId, classId)).course?.`class`?.classRecords) }
     val act = rememberAct()
     var everyone by rememberSaveable { mutableStateOf(false) }
+    var deleting by rememberSaveable { mutableStateOf(false) }
     val k = loaded.data?.firstOrNull()
-    Page(k?.let { day(it.day) } ?: "Class", back) { m ->
+    Page(k?.let { day(it.day) } ?: "Class", back, actions = { if (k != null) IconButton({ deleting = true }, enabled = !act.busy) { Icon(Icons.Outlined.Delete, "Delete this class") } }) { m ->
         LoadedPage(loaded, m) { found ->
             val c = found.firstOrNull()
             CardList {
@@ -186,6 +194,10 @@ fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
             }
         }
     }
+    if (deleting && k != null) Ask("Delete the class of ${day(k.day)}?", if (k.present + k.late + k.absent == 0) "Nobody is recorded in it yet." else "Its attendance goes for good: ${k.present + k.late} came, ${k.absent} didn't. Everyone's attendance is then counted without it.", "Delete", onNo = { deleting = false }, onYes = {
+        deleting = false
+        act.run { api.change(DeleteClassMutation(courseId, classId)); say("Deleted"); back() }
+    })
     if (everyone) Ask("Mark everyone present?", "This replaces what is recorded for this class, also for those who are late or absent.", "Everyone present", onNo = { everyone = false }, onYes = {
         everyone = false
         act.run { loaded.set(listOf(api.change(SetAttendanceForAllMutation(courseId, classId, AttendanceStatus.PRESENT)).setAttendanceForAll.classRecords)) }

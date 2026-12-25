@@ -34,6 +34,19 @@ type Query {
   capstoneGroups: [CapstoneGroup!]!
   capstoneGroup(id: ID!): CapstoneGroup
 
+  """
+  Teacher: capstone sessions where they may mark any group's report, presentation or poster.
+  """
+  quickGrade: [QuickGradeSession!]!
+
+  """
+  Teacher: how their own groups stand. Without an id: the newest session.
+  """
+  capstoneOverview(sessionId: ID): CapstoneOverview!
+
+  """Teacher: their courses, students and capstone groups."""
+  search(text: String!): [SearchHit!]!
+
   """Teacher: the shared files. Without an id: the top folder."""
   resources(folderId: ID): ResourceFolder!
 
@@ -83,6 +96,36 @@ type Mutation {
 
   """Teacher: a new course with its usual exams."""
   addCourse(course: NewCourseInput!): Course!
+
+  """Teacher: a class with everything recorded in it."""
+  deleteClass(courseId: ID!, classId: ID!): Course!
+
+  """Teacher: how check-in works. What is left out stays as it is."""
+  saveCheckIn(courseId: ID!, settings: CheckInSettingsInput!): Course!
+
+  """
+  Teacher: does what Course.markTool showed; CONFLICT (reason: changed) when the marks are no longer as shown.
+  """
+  applyMarkTool(courseId: ID!, tool: MarkToolInput!, token: String!, only: [ID!]): MarkToolDone!
+
+  """Teacher: the reason printed on a grade change form."""
+  explainGradeChange(courseId: ID!, studentRecordId: ID!, reason: String!): Course!
+
+  """
+  Teacher: the signed forms have gone to the office - the new grades are the official ones.
+  """
+  sendGradeChanges(courseId: ID!, studentRecordIds: [ID!]!): Course!
+  quickPaperAction(courseId: ID!, quickExamId: ID!, studentRecordId: ID!, action: QuickPaperAction!, reason: String): QuickExam!
+
+  """
+  Teacher: a question that was wrong gives everyone its marks, or no longer does.
+  """
+  freeQuickQuestion(courseId: ID!, quickExamId: ID!, setIndex: Int!, number: Int!, free: Boolean!): QuickExam!
+
+  """
+  Either: to the people who run the website, with the sender's name and email.
+  """
+  reportProblem(idea: Boolean!, text: String!, app: String!): Boolean!
 
   """Teacher: what is left out stays as it is."""
   updateCourse(courseId: ID!, settings: CourseSettingsInput!): Course!
@@ -319,6 +362,16 @@ type MyCourse {
   grade: MyGrade
   exams: [MyExam!]!
   project: MyProject
+
+  """As the teacher set it, like 10:00 AM - 11:30 AM."""
+  classTime: String
+  classRoom: String
+
+  """Weekday names, like Monday."""
+  meets: [String!]!
+
+  """A class is taking check-ins right now."""
+  checkInOpen: Boolean!
 }
 
 type Attendance {
@@ -849,6 +902,232 @@ type Course {
   quickExams: [QuickExam!]!
   quickExam(id: ID!): QuickExam
   files: [CourseFile!]!
+
+  """Today's, open or not; null before it is held."""
+  todayClass: ClassDay
+  checkIn: CheckInSettings!
+
+  """A finished course: grades that changed since, then those already sent."""
+  gradeChanges: [GradeChange!]!
+
+  """What one of the mark tools would do."""
+  markTool(tool: MarkToolInput!): MarkToolPreview!
+}
+
+type CheckInSettings {
+  """The code on the screen changes, so a photo of it stops working."""
+  liveCode: Boolean!
+  seconds: Int!
+
+  """
+  Phones say where they are; one that is far away is marked for the teacher.
+  """
+  location: Boolean!
+
+  """
+  Measured from the place saved for this class rather than from the campus.
+  """
+  ownPlace: Boolean!
+
+  """In metres."""
+  radius: Int!
+
+  """After closing, how long a late check-in is still taken."""
+  lateMinutes: Int!
+
+  """
+  How much of a class a late one loses in the attendance mark, in percent.
+  """
+  latePenalty: Int!
+}
+
+input CheckInSettingsInput {
+  liveCode: Boolean
+  seconds: Int
+  location: Boolean
+  place: PlaceInput
+
+  """Back to the campus instead of an own place."""
+  campus: Boolean
+  radius: Int
+  lateMinutes: Int
+  latePenalty: Int
+}
+
+input PlaceInput {
+  lat: Float!
+  lng: Float!
+}
+
+type GradeChange {
+  id: ID!
+  student: StudentRef!
+  from: String!
+  to: String!
+  fromTotal: Float
+  toTotal: Float
+  reason: String!
+
+  """Null: still waiting for its form."""
+  sentAt: DateTime
+
+  """
+  They had a grade change before: this one needs the form filled in by hand, on the website.
+  """
+  again: Boolean!
+
+  """The form to print, with the app's own token."""
+  form: String
+}
+
+enum MarkTool {
+  ATTENDANCE
+  GRACE
+  AVERAGE_QUIZZES
+  AVERAGE_ASSIGNMENTS
+  RESCALE
+}
+
+input MarkToolInput {
+  tool: MarkTool!
+
+  """RESCALE: which exam. ATTENDANCE and the averages: left out for all."""
+  examId: ID
+
+  """GRACE: marks for each student, up to 1; left out: just enough."""
+  amount: Float
+
+  """RESCALE: what the marks were out of when they were typed in."""
+  markedOutOf: Float
+
+  """The averages: a 0 also counts as not taken."""
+  zeroIsMissing: Boolean
+}
+
+type MarkToolPreview {
+  """Goes back with applyMarkTool."""
+  token: String!
+  changes: [MarkChange!]!
+  skipped: [String!]!
+
+  """Can't be done for only some students."""
+  wholeClass: Boolean!
+}
+
+type MarkChange {
+  student: StudentRef!
+  examId: ID!
+  exam: String!
+  outOf: Float!
+  before: Float
+  after: Float!
+  detail: String
+}
+
+type MarkToolDone {
+  changed: Int!
+  refused: [String!]!
+  course: Course!
+}
+
+enum SearchKind {
+  COURSE
+  STUDENT
+  CAPSTONE
+}
+
+type SearchHit {
+  id: ID!
+  kind: SearchKind!
+  title: String!
+  detail: String!
+  courseId: ID
+
+  """STUDENT: their row in that course."""
+  recordId: ID
+  groupId: ID
+}
+
+type QuickGradeSession {
+  id: ID!
+  name: String!
+  groups: [QuickGradeGroup!]!
+}
+
+type QuickGradeGroup {
+  id: ID!
+  track: String!
+  number: Int!
+  title: String!
+  supervisor: String
+  members: [String!]!
+
+  """Null: not theirs yet. Marking a part makes them its evaluator."""
+  role: CapstoneRole
+  parts: [QuickGradePart!]!
+}
+
+type QuickGradePart {
+  part: String!
+  name: String!
+  outOf: Float!
+
+  """This teacher has marked everyone."""
+  done: Boolean!
+  started: Boolean!
+
+  """How many others have marked it."""
+  others: Int!
+}
+
+type CapstoneOverview {
+  sessions: [CapstoneSessionRef!]!
+  sessionId: ID
+  weeks: [OverviewWeek!]!
+
+  """The one that is open now, or was last."""
+  currentWeek: Int
+  groups: [OverviewGroup!]!
+}
+
+type CapstoneSessionRef {
+  id: ID!
+  name: String!
+}
+
+type OverviewWeek {
+  week: Int!
+  due: Day
+  upcoming: Boolean!
+}
+
+type OverviewGroup {
+  id: ID!
+
+  """Like A-3."""
+  name: String!
+  title: String!
+  role: CapstoneRole!
+  students: Int!
+
+  """How many of them this teacher has given marks."""
+  marked: Int!
+
+  """Only for a group they supervise."""
+  members: [OverviewMember!]!
+}
+
+type OverviewMember {
+  id: ID!
+  studentId: String!
+  name: String!
+
+  """Weeks they wrote."""
+  written: [Int!]!
+
+  """Of those, the ones waiting for the supervisor."""
+  waiting: [Int!]!
+  peerReviewSent: Boolean!
 }
 
 type CourseSettings {
@@ -1330,6 +1609,16 @@ enum QuickExamStatus {
   CLOSED
 }
 
+"""
+RETAKE throws their paper away so that they can start again; CANCEL gives it 0 and RESTORE takes that back.
+"""
+enum QuickPaperAction {
+  RETAKE
+  HAND_IN
+  CANCEL
+  RESTORE
+}
+
 enum QuickExamAction {
   PUBLISH
   CLOSE
@@ -1354,6 +1643,12 @@ type QuickPaperRow {
 
 type QuickQuestion {
   set: String!
+
+  """From 0."""
+  setIndex: Int!
+
+  """Everyone has its marks."""
+  free: Boolean!
   number: Int!
   text: String!
 
@@ -1582,6 +1877,9 @@ type ClassRecord {
 
 input MarkInput {
   studentRecordId: ID!
+
+  """Takes the mark away: not marked, rather than 0."""
+  clear: Boolean
 
   """Left out with coMarks: their total."""
   mark: Float

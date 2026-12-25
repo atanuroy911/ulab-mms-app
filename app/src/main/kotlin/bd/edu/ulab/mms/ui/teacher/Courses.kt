@@ -21,6 +21,9 @@ import bd.edu.ulab.mms.graphql.type.*
 import bd.edu.ulab.mms.ui.*
 import bd.edu.ulab.mms.ui.Button
 import bd.edu.ulab.mms.ui.OutlinedButton
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import com.apollographql.apollo.api.Optional
 
 @Composable
@@ -116,11 +119,13 @@ fun CoursePage(id: String, back: () -> Unit, open: (String) -> Unit) {
                 item {
                     Items(
                         Item(Icons.Outlined.EditNote, "Enter marks", "$share% entered in ${count(c.exams.size, "exam")}", onClick = to("marks")),
+                        Item(Icons.Outlined.AutoFixHigh, "Mark tools", "Attendance marks, missed quizzes, grace, scale", onClick = to("tools")),
                         Item(Icons.Outlined.Workspaces, "Project", "Groups and scores", onClick = to("project")),
                         Item(Icons.Outlined.Bolt, "Quick exams", "Results and written answers", onClick = to("quick")),
                     )
                 }
                 item { Heading("Results") }
+                if (c.finished) item { Items(Item(Icons.Outlined.PublishedWithChanges, "Grade changes", "Grades that changed after you finished it, and their forms", onClick = to("changes"))) }
                 item {
                     Items(
                         Item(Icons.Outlined.TableChart, "All marks", c.summary.average?.takeIf { share > 0 }?.let { "Everyone in one table · average ${number(it)}" } ?: "Everyone in one table", onClick = to("table")),
@@ -146,10 +151,11 @@ fun Gone() = CardList { item { Empty(Icons.Outlined.SearchOff, "Not found", "It 
 // ------------------------------------------------------------------ attendance
 
 @Composable
-fun ClassesPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("Attendance", back) { m ->
+fun ClassesPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("Attendance", back, actions = { IconButton({ open("course/$id/checkin") }) { Icon(Icons.Outlined.Tune, "Check-in settings") } }) { m ->
     val api = App.of(LocalContext.current).api
     val act = rememberAct()
     var closing by rememberSaveable { mutableStateOf(false) }
+    var otherDay by rememberSaveable { mutableStateOf(false) }
     val loaded = rememberLoaded("classes") { it.query(CourseClassesQuery(id)) }
     LoadedPage(loaded, m) { d ->
         val c = d.course ?: return@LoadedPage Gone()
@@ -172,6 +178,7 @@ fun ClassesPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("At
                         else {
                             Quiet("Start one and students check in with their phones.")
                             Button({ act.run { api.change(StartClassMutation(id)); open("course/$id/code") } }, Modifier.fillMaxWidth(), !act.busy) { Text(if (act.busy) "Starting…" else "Start attendance") }
+                            Link("For another day") { otherDay = true }
                         }
                     }
                 }
@@ -184,11 +191,26 @@ fun ClassesPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("At
             }
         }
     }
+    if (otherDay) DayPicker({ otherDay = false }) { day -> otherDay = false; act.run { api.change(StartClassMutation(id, Optional.present(day))); loaded.refresh(pulled = true) } }
     if (closing) Ask("Close the class?", "Whoever has not checked in is marked absent. You can still change anyone afterwards.", "Close class", onNo = { closing = false }, onYes = {
         closing = false
         act.run { val k = api.change(CloseClassMutation(id)).closeClass.classSummary; loaded.refresh(); open("course/$id/class/${k.id}") }
     })
 }
+
+/** A day up to today; attendance can't be taken ahead. */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun DayPicker(close: () -> Unit, choose: (String) -> Unit) {
+    val today = LocalDate.now()
+    val state = rememberDatePickerState(selectableDates = object : SelectableDates {
+        override fun isSelectableDate(utcTimeMillis: Long) = !dayOf(utcTimeMillis).isAfter(today)
+        override fun isSelectableYear(year: Int) = year <= today.year
+    })
+    DatePickerDialog(close, confirmButton = { TextButton({ choose(dayOf(state.selectedDateMillis!!).toString()) }, enabled = state.selectedDateMillis != null) { Text("Start") } }, dismissButton = { TextButton(close) { Text("Cancel") } }) { DatePicker(state) }
+}
+
+private fun dayOf(utc: Long) = Instant.ofEpochMilli(utc).atZone(ZoneOffset.UTC).toLocalDate()
 
 // ------------------------------------------------------------------ marks
 

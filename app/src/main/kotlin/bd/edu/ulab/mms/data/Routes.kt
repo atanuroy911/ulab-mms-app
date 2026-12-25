@@ -26,7 +26,15 @@ fun teacherRoute(path: String): String? {
         }
     }
     GROUP.matchEntire(at)?.let { return "group/${it.groupValues[1]}" }
-    return if (at == "/capstone") "capstone" else null
+    return when (at) {
+        "/home" -> "home"
+        "/capstone" -> "capstone"
+        "/capstone/quick-grade" -> "quickgrade"
+        "/capstone/overview" -> "overview"
+        "/courses" -> "courses"
+        "/search" -> "search"
+        else -> null
+    }
 }
 
 fun studentRoute(path: String): String? {
