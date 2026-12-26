@@ -22,7 +22,6 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
@@ -157,6 +156,7 @@ fun SignInPage(error: String?, busy: Boolean, onSignIn: () -> Unit) {
                 if (busy) CircularProgressIndicator(Modifier.size(22.dp), strokeWidth = 2.dp) else Text("Sign in", style = MaterialTheme.typography.titleMedium)
             }
             Quiet("Your browser opens so you can sign in with the account you use on the website, then brings you back here.", Modifier.fillMaxWidth(), TextAlign.Center)
+            LanguageChoice()
             TextButton(onClick = { openInBrowser(context, app.session.server.toUri()) }) { Text("Open the website") }
             if (BuildConfig.DEBUG) TextButton(onClick = { editServer = true }) { Text("Server: ${app.session.server}") }
         }

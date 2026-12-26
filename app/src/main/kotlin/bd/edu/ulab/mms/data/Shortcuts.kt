@@ -19,7 +19,7 @@ fun shortcuts(context: Context, role: Role?) {
     // Some phones' home screens refuse them; the app does without.
     runCatching {
         ShortcutManagerCompat.setDynamicShortcuts(context, list.map { (name, icon, path) ->
-            ShortcutInfoCompat.Builder(context, path).setShortLabel(name).setIcon(IconCompat.createWithResource(context, icon))
+            ShortcutInfoCompat.Builder(context, path).setShortLabel(tr(name)).setIcon(IconCompat.createWithResource(context, icon))
                 .setIntent(Intent(context, MainActivity::class.java).setAction(Intent.ACTION_VIEW).putExtra(NotificationWorker.OPEN_PATH, path)).build()
         })
     }

@@ -1,10 +1,12 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import bd.edu.ulab.mms.ui.Raw
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -153,10 +155,10 @@ fun ReviewPage(id: String, memberId: String, week: Int, back: () -> Unit) {
             CardList {
                 item { Text(who.name, style = MaterialTheme.typography.titleLarge); Quiet(listOfNotNull(who.studentId, w.submittedAt?.let { "sent ${moment(it)}" }, if (w.daysLate > 0) "${count(w.daysLate, "day")} late" else null).joinToString(" · ")) }
                 if (act.error != null) item { Wrong(act) }
-                if (w.state == ReviewState.REVIEWED || w.state == ReviewState.CLOSED_AS_MISSED) item { Block(color = MaterialTheme.colorScheme.primaryContainer) { Text(weekText(w), fontWeight = FontWeight.SemiBold); w.feedback?.let { Text(it) } } }
+                if (w.state == ReviewState.REVIEWED || w.state == ReviewState.CLOSED_AS_MISSED) item { Block(color = MaterialTheme.colorScheme.primaryContainer) { Text(weekText(w), fontWeight = FontWeight.SemiBold); w.feedback?.let { Raw(it) } } }
                 val a = w.answers
                 if (a == null) item { Empty(Icons.Outlined.HourglassEmpty, "Not written", w.due?.let { "It was due ${day(it)}." }) }
-                listOf("What they worked on" to a?.worked, "What they finished" to a?.finished, "Problems" to a?.problems, "Next" to a?.next).filter { !it.second.isNullOrBlank() }.forEach { (t, x) -> item { Block { Text(t, fontWeight = FontWeight.SemiBold); Text(x.orEmpty()) } } }
+                listOf("What they worked on" to a?.worked, "What they finished" to a?.finished, "Problems" to a?.problems, "Next" to a?.next).filter { !it.second.isNullOrBlank() }.forEach { (t, x) -> item { Block { Text(t, fontWeight = FontWeight.SemiBold); Raw(x.orEmpty()) } } }
                 w.link?.takeIf { it.startsWith("http") }?.let { l -> item { Items(Item(Icons.Outlined.Link, "See their work", l, web = true) { openInBrowser(context, l.toUri()) }) } }
                 if (g?.running == true && w.state == ReviewState.NOT_WRITTEN) item { OutlinedButton({ closing = true }, Modifier.fillMaxWidth(), !act.busy) { Text("Close as missed") } }
             }

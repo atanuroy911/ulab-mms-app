@@ -109,6 +109,6 @@ fun shareFile(context: Context, file: File) {
     try {
         context.startActivity(Intent.createChooser(send, file.name))
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No app on this phone opens this file.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, tr("No app on this phone opens this file."), Toast.LENGTH_LONG).show()
     }
 }

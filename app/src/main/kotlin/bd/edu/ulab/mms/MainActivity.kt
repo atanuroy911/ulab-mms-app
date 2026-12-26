@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms
 
+import bd.edu.ulab.mms.data.Language
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
@@ -49,7 +50,8 @@ class MainActivity : ComponentActivity() {
                 Backdrop {
                     val person by app.session.person.collectAsStateWithLifecycle()
                     LaunchedEffect(person?.role) { if (person != null) app.looks.refresh() }
-                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role); shortcuts(this@MainActivity, person?.role) }
+                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role) }
+                    LaunchedEffect(person?.role, Language.bangla) { shortcuts(this@MainActivity, person?.role); TodayWidget.refresh(this@MainActivity) }
                     // No page here for it, or it is for the other kind of account: the website shows it.
                     val route = link?.let { if (person?.role == Role.TEACHER) teacherRoute(it.pathAndQuery()) else studentRoute(it.pathAndQuery()) }
                     LaunchedEffect(link, person?.role) { link?.let { if (person != null && route == null) { link = null; openInBrowser(this@MainActivity, it) } } }

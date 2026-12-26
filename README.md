@@ -81,6 +81,10 @@ Publish the website first when its API changed: until it runs that version, new 
   `npx tsx scripts/export-graphql-schema.ts ../ulab-mms-app/app/src/main/graphql/schema.graphqls` in `ulab-mms`.
 - **Updates** (`data/Updater.kt`): looked for when the app opens and once a day; downloads the release, checks that it is this app and
   newer, and hands it to the phone's installer (Android asks people once to allow that). The first start of a new version signs out.
+- **English and Bangla**: people choose on the sign-in page or under Account; it stays on the phone. The code is written in
+  English, and `app/src/main/res/raw/bn.txt` has the Bangla of each text (its first lines say how to write one). A new text needs
+  a line there, otherwise it shows in English; debug builds log those (`adb logcat -s Bangla`). `ui/Words.kt` has the `Text` and
+  `Icon` that translate, `Raw` is for what people wrote themselves (questions, answers, journals, comments), and `tr()` for the rest.
 - **Old versions**: raise `minimumBuild` in the server's `lib/graphql/resolvers.ts` and older builds ask to be updated.
 - **Links** (`AndroidManifest.xml`, `data/Routes.kt`): Android opens them here because the website vouches for the app in
   `public/.well-known/assetlinks.json` (in `ulab-mms`), which names the release key. Checked by the phone when it installs the app.

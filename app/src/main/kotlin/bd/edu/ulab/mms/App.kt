@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms
 
+import bd.edu.ulab.mms.data.Language
 import android.app.Application
 import android.content.Context
 import bd.edu.ulab.mms.data.Api
@@ -20,6 +21,7 @@ import kotlinx.coroutines.launch
 class App : Application() {
     override fun onCreate() {
         super.onCreate()
+        Language.start(this)
         // The widget shows whoever is signed in now, in their colours - also when the server ended the sign-in in the background.
         CoroutineScope(SupervisorJob() + Dispatchers.Default).launch {
             combine(session.person, session.appearance, session.look) { p, a, l -> Triple(p?.role, a, l) }.distinctUntilChanged().drop(1).collect { TodayWidget.refresh(this@App) }

@@ -21,8 +21,8 @@ android {
         minSdk = 26
         targetSdk = 37
         // The server can refuse builds that are too old: minimumBuild in lib/graphql/resolvers.ts.
-        versionCode = 6
-        versionName = "1.4"
+        versionCode = 7
+        versionName = "1.5"
         buildConfigField("String", "SERVER", "\"https://mms.ulab.edu.bd\"")
         // The newest release's file, as the website links it.
         buildConfigField("String", "APK", "\"https://github.com/atanuroy911/ulab-mms-app/releases/latest/download/ulab-mms.apk\"")

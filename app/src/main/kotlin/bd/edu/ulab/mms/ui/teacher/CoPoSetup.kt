@@ -1,10 +1,13 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -81,7 +84,7 @@ fun CoPoSetupPage(id: String, back: () -> Unit) {
                                             Box(
                                                 Modifier.size(WIDE).padding(3.dp).clip(corner(9.dp)).background(if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer)
                                                     .toggleable(on, copo.canEdit && !act.busy, Role.Checkbox) { changed = ArrayList(now.mapIndexed { i, was -> if (i == co) ArrayList((if (on) was - po else (was + po).sorted())) else was }) }
-                                                    .semantics { contentDescription = "CO${co + 1} to PO$po" },
+                                                    .semantics { contentDescription = tr("CO${co + 1} to PO$po") },
                                                 Alignment.Center,
                                             ) { if (on) Icon(Icons.Outlined.Check, null, Modifier.size(20.dp), tint = MaterialTheme.colorScheme.onPrimary) }
                                         }

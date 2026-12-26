@@ -1,14 +1,13 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.clickable
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.KeyboardArrowRight
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,7 +101,7 @@ fun CrumbLine(way: List<Crumb>, leavePage: (() -> Unit)?) {
     val scroll = rememberScrollState()
     // The end of the way is what matters when it doesn't all fit.
     LaunchedEffect(scroll.maxValue) { scroll.scrollTo(scroll.maxValue) }
-    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 10.dp).semantics { contentDescription = "You are in" }, Arrangement.Center, Alignment.CenterVertically) {
+    Row(Modifier.fillMaxWidth().horizontalScroll(scroll).padding(horizontal = 10.dp).semantics { contentDescription = tr("You are in") }, Arrangement.Center, Alignment.CenterVertically) {
         way.forEachIndexed { i, c ->
             if (i > 0) Icon(Icons.AutoMirrored.Outlined.KeyboardArrowRight, null, Modifier.size(16.dp), tint = MaterialTheme.colorScheme.onSurfaceVariant)
             val tap = c.to?.takeIf { leavePage != null && crumbs != null }

@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import android.annotation.SuppressLint
 import android.graphics.Bitmap
 import android.graphics.ImageDecoder
@@ -18,7 +19,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -110,7 +110,7 @@ fun ExamPicture(id: String, modifier: Modifier = Modifier) {
     }
     val shown = image
     Box(modifier.fillMaxWidth().heightIn(min = 80.dp).clip(corner(12.dp)).background(MaterialTheme.colorScheme.surfaceContainer), Alignment.Center) {
-        if (shown != null) Image(shown, "Picture in the answer", Modifier.fillMaxWidth().then(if (large) Modifier else Modifier.height(220.dp)).clickable(onClickLabel = if (large) "Smaller" else "Larger") { large = !large }, contentScale = if (large) ContentScale.FillWidth else ContentScale.Fit)
+        if (shown != null) Image(shown, tr("Picture in the answer"), Modifier.fillMaxWidth().then(if (large) Modifier else Modifier.height(220.dp)).clickable(onClickLabel = tr(if (large) "Smaller" else "Larger")) { large = !large }, contentScale = if (large) ContentScale.FillWidth else ContentScale.Fit)
         else Quiet(problem ?: "Loading the picture…")
     }
 }

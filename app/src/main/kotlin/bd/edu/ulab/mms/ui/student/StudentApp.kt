@@ -14,9 +14,9 @@ import androidx.compose.material.icons.outlined.QrCodeScanner
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
+import bd.edu.ulab.mms.ui.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Text
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -93,7 +93,7 @@ fun StudentApp(openAlerts: Boolean, onAlertsOpened: () -> Unit, link: String?, o
             JournalPage(e.about, e.arguments?.getString("week")?.toIntOrNull() ?: 0, back)
         }
     }
-    LaunchedEffect(link) { if (link != null) { if (link in TABS) nav.toTab(link) else nav.navigate(link) { launchSingleTop = true }; onLinkOpened() } }
+    LaunchedEffect(link) { if (link != null) { if (link in TABS) nav.toTab(link, link = true) else nav.navigate(link) { launchSingleTop = true }; onLinkOpened() } }
     LaunchedEffect(openAlerts) { if (openAlerts) { nav.navigate("alerts") { launchSingleTop = true }; onAlertsOpened() } }
 }
 

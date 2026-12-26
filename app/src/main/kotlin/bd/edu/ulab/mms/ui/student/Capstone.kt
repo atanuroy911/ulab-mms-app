@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.Raw
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -8,7 +9,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.School
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -175,7 +176,7 @@ private fun LoadedJournal(w: MyCapstoneFields.Journal?, week: Int, groupId: Stri
         CardList {
             listOf("What I worked on" to w.answers?.worked, "What I finished" to w.answers?.finished, "Problems" to w.answers?.problems, "Next week" to w.answers?.next)
                 .filter { !it.second.isNullOrBlank() }
-                .forEach { (title, text) -> item { Block { Text(title, fontWeight = FontWeight.SemiBold); Text(text.orEmpty()) } } }
+                .forEach { (title, text) -> item { Block { Text(title, fontWeight = FontWeight.SemiBold); Raw(text.orEmpty()) } } }
             w.link?.takeIf { it.startsWith("http") }?.let { link -> item { Block(onClick = { openInBrowser(context, link.toUri()) }) { Text("Shown work", fontWeight = FontWeight.SemiBold); Quiet(link) } } }
             w.comment?.takeIf { it.isNotBlank() }?.let { item { Block { Text("Supervisor's comment", fontWeight = FontWeight.SemiBold); Text(it) } } }
         }

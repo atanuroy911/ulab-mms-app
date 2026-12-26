@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import bd.edu.ulab.mms.data.tr
 import android.graphics.Bitmap
 import android.view.WindowManager
 import androidx.activity.compose.LocalActivity
@@ -18,14 +19,14 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import bd.edu.ulab.mms.ui.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import bd.edu.ulab.mms.ui.corner
 import bd.edu.ulab.mms.ui.OutlinedButton
-import androidx.compose.material3.Text
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -131,7 +132,7 @@ fun CodePage(courseId: String, back: () -> Unit) {
                 else -> {
                     val image = remember(url) { qr(url).asImageBitmap() }
                     Box(Modifier.widthIn(max = 480.dp).fillMaxWidth().aspectRatio(1f).clip(corner(16.dp)).background(Color.White)) {
-                        Image(image, "Attendance code", Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
+                        Image(image, tr("Attendance code"), Modifier.fillMaxSize(), filterQuality = FilterQuality.None)
                     }
                     Text("${c.openClass.present + c.openClass.late} of ${c.studentCount} checked in", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.SemiBold)
                     if (c.openClass.late > 0) Quiet("${c.openClass.late} late")

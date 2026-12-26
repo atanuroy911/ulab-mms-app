@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.animation.AnimatedVisibility
 import androidx.activity.BackEventCompat
 import androidx.compose.animation.EnterTransition
@@ -32,10 +33,8 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.Badge
 import androidx.compose.material3.BadgedBox
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
@@ -68,10 +67,11 @@ import androidx.navigation.compose.rememberNavController
 /** `here`: the filled icon, for the page you are on. */
 class Tab(val route: String, val label: String, val icon: ImageVector, val here: ImageVector, val badge: Int = 0)
 
-fun NavController.toTab(route: String) = navigate(route) {
-    popUpTo(graph.findStartDestination().id) { saveState = true }
+/** A tab goes back to where it was left; a [link] from outside to the tab's own page. */
+fun NavController.toTab(route: String, link: Boolean = false) = navigate(route) {
+    popUpTo(graph.findStartDestination().id) { saveState = !link }
     launchSingleTop = true
-    restoreState = true
+    restoreState = !link
 }
 
 private val BAR = 68.dp
@@ -88,7 +88,7 @@ fun TabbedApp(tabs: List<Tab>, nav: NavHostController = rememberNavController(),
     val below = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
     val said = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
-    val say: (String) -> Unit = { text -> scope.launch { said.currentSnackbarData?.dismiss(); said.showSnackbar(text) } }
+    val say: (String) -> Unit = { text -> scope.launch { said.currentSnackbarData?.dismiss(); said.showSnackbar(tr(text)) } }
     // Pages of a design with a picture behind them have no colour of their own.
     val clear = LocalShown.current.backdrop
     Box(Modifier.fillMaxSize()) {

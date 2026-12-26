@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.annotation.DrawableRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Canvas
@@ -124,7 +125,7 @@ fun buttonCorner(): Shape = if (LocalShown.current.skin.id == "aurora") RoundedC
 
 /** Titles in capitals, or after a prompt, where the design has them. */
 @Composable
-fun titled(text: String): String { val s = LocalShown.current.skin; return if (s.id == "terminal") "> $text" else if (s.shout) text.uppercase() else text }
+fun titled(english: String): String { val text = tr(english); val s = LocalShown.current.skin; return if (s.id == "terminal") "> $text" else if (s.shout) text.uppercase() else text }
 
 @Composable
 fun cardLine(): BorderStroke? {

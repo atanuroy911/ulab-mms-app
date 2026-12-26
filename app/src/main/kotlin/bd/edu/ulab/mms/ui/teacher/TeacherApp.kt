@@ -12,6 +12,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -119,7 +120,7 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
         group("/part/{part}") { GroupPartPage(it.arg("id"), it.arg("part"), back, open) }
         group("/journal/{memberId}/{week}") { ReviewPage(it.arg("id"), it.arg("memberId"), it.arg("week").toInt(), back) }
     }
-    LaunchedEffect(link) { if (link != null) { open(link); onLinkOpened() } }
+    LaunchedEffect(link) { if (link != null) { if (link in listOf("home", "courses", "capstone", "more")) nav.toTab(link, link = true) else open(link); onLinkOpened() } }
 }
 
 /** Courses › CSE 2101 · Section 1 › Students. Only the course's own page has no page after its name. */

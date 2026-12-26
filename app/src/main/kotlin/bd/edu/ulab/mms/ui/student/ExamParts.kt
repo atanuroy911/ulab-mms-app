@@ -1,5 +1,7 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.Raw
+import bd.edu.ulab.mms.data.tr
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipboardManager
@@ -22,6 +24,8 @@ import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -118,7 +122,7 @@ fun CodeAnswer(a: MyAnswer, language: String?, change: (MyAnswer) -> Unit) = Col
 }
 
 @Composable
-fun Mono(text: String, modifier: Modifier = Modifier) = Text(text, modifier.fillMaxWidth().clip(corner(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp), fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
+fun Mono(text: String, modifier: Modifier = Modifier) = Raw(text, modifier.fillMaxWidth().clip(corner(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer).padding(12.dp), fontFamily = FontFamily.Monospace, fontSize = 13.sp, lineHeight = 19.sp)
 
 // ------------------------------------------------------------------ written answers
 
@@ -230,12 +234,12 @@ fun rememberRunner(needed: Boolean): Runner? {
 
 @Composable
 private fun Table(name: String?, columns: List<String>, rows: List<List<String?>>) = Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-    if (name != null) Text(name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
+    if (name != null) Raw(name, fontFamily = FontFamily.Monospace, fontWeight = FontWeight.SemiBold)
     Row(Modifier.fillMaxWidth().clip(corner(10.dp)).background(MaterialTheme.colorScheme.surfaceContainer).horizontalScroll(rememberScrollState()).padding(horizontal = 6.dp, vertical = 8.dp)) {
         columns.forEachIndexed { c, title ->
             Column(Modifier.padding(horizontal = 8.dp), Arrangement.spacedBy(4.dp)) {
                 Text(title, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.primary)
-                rows.forEach { r -> val v = r.getOrNull(c); Text(v ?: "NULL", fontFamily = FontFamily.Monospace, fontSize = 13.sp, maxLines = 1, color = if (v == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface) }
+                rows.forEach { r -> val v = r.getOrNull(c); Raw(v ?: "NULL", fontFamily = FontFamily.Monospace, fontSize = 13.sp, maxLines = 1, color = if (v == null) MaterialTheme.colorScheme.onSurfaceVariant else MaterialTheme.colorScheme.onSurface) }
             }
         }
     }
@@ -259,7 +263,7 @@ fun PracticalAnswer(p: Sitting.Practical, a: MyAnswer, runner: Runner?, change: 
     result?.let { r ->
         val error = r.optString("error")
         when {
-            error.isNotEmpty() -> Mono(error, Modifier.semantics { contentDescription = "It did not run: $error" })
+            error.isNotEmpty() -> Mono(error, Modifier.semantics { contentDescription = tr("It did not run: $error") })
             r.has("columns") -> {
                 val columns = r.getJSONArray("columns").strings().map { it.orEmpty() }
                 if (columns.isEmpty()) Quiet("The query ran, but returned no table.")
@@ -312,7 +316,7 @@ fun Calculator() {
                             else -> text = (if (was && (k[0].isLetterOrDigit() || k == "." || k == "√")) "" else text) + k
                         }
                     },
-                    modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = when (k) { "⌫" -> "Delete"; "C" -> "Clear"; "=" -> "Equals"; else -> k.trimEnd('(') } },
+                    modifier = Modifier.weight(1f).height(48.dp).semantics { contentDescription = when (k) { "⌫" -> tr("Delete"); "C" -> tr("Clear"); "=" -> tr("Equals"); else -> k.trimEnd('(') } },
                     shape = corner(12.dp), color = if (strong) MaterialTheme.colorScheme.primary else if (k[0].isDigit() || k == ".") MaterialTheme.colorScheme.surfaceContainerHighest else MaterialTheme.colorScheme.surfaceContainer,
                     contentColor = if (strong) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface,
                 ) { Box(contentAlignment = Alignment.Center) { Text(if (k == "ans") "Ans" else if (k.length > 1) k.trimEnd('(') else k, fontWeight = FontWeight.Medium) } }

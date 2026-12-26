@@ -25,7 +25,6 @@ import androidx.compose.material.icons.outlined.Smartphone
 import androidx.compose.material.icons.outlined.SystemUpdate
 import androidx.compose.material.icons.outlined.Widgets
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -98,6 +97,8 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
         }
         item { Heading("Appearance") }
         item { Choice(listOf(Look.DARK to "Dark", Look.LIGHT to "Light", Look.PHONE to "As the phone"), look) { app.session.setLook(it) } }
+        item { Heading("Language") }
+        item { LanguageChoice() }
         item { Items(Item(Icons.Outlined.Palette, "Colours and design", "${LocalShown.current.skin.name} · accent, background, icons", onClick = openLook)) }
         item { Heading("App") }
         if (offer) item { Items(Item(Icons.Outlined.Widgets, "Today's classes on your home screen", "Add the widget: one tap to a class") { TodayWidget.offer(context) }) }

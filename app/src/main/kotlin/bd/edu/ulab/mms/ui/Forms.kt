@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -26,13 +27,11 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
@@ -104,9 +103,9 @@ fun <T> Picker(label: String, options: List<Pair<T, String>>, chosen: T, modifie
     var open by remember { mutableStateOf(false) }
     val now = options.find { it.first == chosen }?.second.orEmpty()
     Box(modifier.fillMaxWidth()) {
-        OutlinedTextField(value = now, onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true, singleLine = true, label = { Text(label) }, trailingIcon = { Icon(Icons.Outlined.ExpandMore, null) })
+        OutlinedTextField(value = tr(now), onValueChange = {}, modifier = Modifier.fillMaxWidth(), readOnly = true, singleLine = true, label = { Text(label) }, trailingIcon = { Icon(Icons.Outlined.ExpandMore, null) })
         // The whole box opens the list, not only its arrow.
-        Box(Modifier.matchParentSize().clickable(onClickLabel = "Choose", role = Role.DropdownList) { open = true }.semantics { contentDescription = "$label: $now" })
+        Box(Modifier.matchParentSize().clickable(onClickLabel = tr("Choose"), role = Role.DropdownList) { open = true }.semantics { contentDescription = "${tr(label)}: ${tr(now)}" })
         DropdownMenu(open, { open = false }) { options.forEach { (v, text) -> DropdownMenuItem({ Text(text) }, { open = false; onChoose(v) }) } }
     }
 }

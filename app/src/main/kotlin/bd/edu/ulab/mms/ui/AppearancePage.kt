@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -9,12 +10,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Switch
-import androidx.compose.material3.Text
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -75,7 +74,7 @@ fun AppearancePage(back: () -> Unit) = Page("Appearance", back) { m ->
                     Box(contentAlignment = Alignment.Center) {
                         Box(Modifier.fillMaxWidth().padding(horizontal = 8.dp).height(14.dp).clip(CircleShape).background(Brush.horizontalGradient(RAINBOW)))
                         Slider(
-                            hue, { hue = it }, Modifier.semantics { contentDescription = "Colour" }, valueRange = 0f..359f, onValueChangeFinished = { choose(a.copy(hue = hue.toInt())) },
+                            hue, { hue = it }, Modifier.semantics { contentDescription = tr("Colour") }, valueRange = 0f..359f, onValueChangeFinished = { choose(a.copy(hue = hue.toInt())) },
                             colors = SliderDefaults.colors(thumbColor = accent(hue, 0.15f, dark), activeTrackColor = Color.Transparent, inactiveTrackColor = Color.Transparent),
                         )
                     }
@@ -150,7 +149,7 @@ private fun DesignTile(s: Skin, dark: Boolean, on: Boolean, modifier: Modifier, 
     val shape = corner(14.dp)
     Column(
         modifier.clip(shape).background(MaterialTheme.colorScheme.surfaceContainerLow).border(if (on) 2.5.dp else 1.dp, if (on) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outlineVariant, shape)
-            .selectable(on, role = Role.RadioButton, onClick = choose).semantics { contentDescription = "${s.name}: ${s.hint}" },
+            .selectable(on, role = Role.RadioButton, onClick = choose).semantics { contentDescription = "${tr(s.name)}: ${tr(s.hint)}" },
     ) {
         Column(Modifier.fillMaxWidth().background(c.background).padding(12.dp).clearAndSetSemantics {}, Arrangement.spacedBy(8.dp)) {
             Text("CSE 2101", color = c.onBackground, fontFamily = s.head, fontWeight = FontWeight.Bold, style = MaterialTheme.typography.bodyMedium)

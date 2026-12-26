@@ -5,6 +5,8 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -43,7 +45,7 @@ fun QuickExamsPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page(
 }
 
 @Composable
-private fun StatusTag(s: QuickExamStatus, availability: String) = Tag(when { s == QuickExamStatus.DRAFT -> "Draft"; s == QuickExamStatus.CLOSED -> "Closed"; else -> availability.replaceFirstChar(Char::uppercase) })
+private fun StatusTag(s: QuickExamStatus, availability: String) = Tag(when { s == QuickExamStatus.DRAFT -> "Draft"; s == QuickExamStatus.CLOSED -> "Closed"; availability == "open" -> "Open now"; availability == "upcoming" -> "Coming up"; else -> availability.replaceFirstChar(Char::uppercase) })
 
 @Composable
 fun QuickExamScreen(id: String, quickId: String, back: () -> Unit, open: (String) -> Unit) = Page("Quick exam", back) { m ->

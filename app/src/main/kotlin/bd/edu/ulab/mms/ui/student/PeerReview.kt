@@ -1,10 +1,13 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.Raw
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -142,7 +145,7 @@ private fun Pick(text: String, on: Boolean, enabled: Boolean = true, onClick: ()
 
 @Composable
 private fun Asked(q: PeerForm.Question, value: String?, sameLeft: Int, set: (String) -> Unit) = Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-    Text(q.text, style = MaterialTheme.typography.titleLarge)
+    Raw(q.text, style = MaterialTheme.typography.titleLarge)
     when (q.kind) {
         PeerQuestionKind.ORDER -> {
             val order = value?.split(",") ?: q.people.map { it.id }

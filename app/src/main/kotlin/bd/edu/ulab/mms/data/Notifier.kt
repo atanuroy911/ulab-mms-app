@@ -43,7 +43,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
         val since = app.session.lastNotified
         app.session.lastNotified = maxOf(since.orEmpty(), items.maxOfOrNull { it.at }.orEmpty())
         if (since != null) {
-            items.filter { !it.read && it.at > since }.take(5).forEach { show(applicationContext, it.id, it.title, it.body, CHANNEL) { putExtra(OPEN_ALERTS, true) } }
+            items.filter { !it.read && it.at > since }.take(5).forEach { show(applicationContext, it.id, tr(it.title), tr(it.body), CHANNEL) { putExtra(OPEN_ALERTS, true) } }
         }
         return Result.success()
     }
@@ -55,8 +55,8 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
         val seen = app.session.seenWaiting
         app.session.seenWaiting = now.map { it.key() }.toSet()
         val new = if (seen == null) emptyList() else newlyWaiting(seen, now) { it.key() }
-        if (new.size in 1..3) new.forEach { show(applicationContext, it.id, it.where, it.text, WAITING) { putExtra(OPEN_PATH, it.path) } }
-        else if (new.isNotEmpty()) show(applicationContext, WAITING, "${new.size} things are waiting for you", new.joinToString("\n") { "${it.where}: ${it.text}" }, WAITING) { putExtra(OPEN_PATH, "/home") }
+        if (new.size in 1..3) new.forEach { show(applicationContext, it.id, tr(it.where), tr(it.text), WAITING) { putExtra(OPEN_PATH, it.path) } }
+        else if (new.isNotEmpty()) show(applicationContext, WAITING, tr("${new.size} things are waiting for you"), new.joinToString("\n") { "${tr(it.where)}: ${tr(it.text)}" }, WAITING) { putExtra(OPEN_PATH, "/home") }
         return Result.success()
     }
 
@@ -87,7 +87,7 @@ class NotificationWorker(context: Context, params: WorkerParameters) : Coroutine
 
         private fun show(context: Context, id: String, title: String, body: String, channel: String, extra: Intent.() -> Unit) {
             context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(if (channel == WAITING) NotificationChannel(WAITING, "Waiting for you", NotificationManager.IMPORTANCE_LOW) else NotificationChannel(CHANNEL, "Marks, classes and deadlines", NotificationManager.IMPORTANCE_DEFAULT))
+                .createNotificationChannel(if (channel == WAITING) NotificationChannel(WAITING, tr("Waiting for you"), NotificationManager.IMPORTANCE_LOW) else NotificationChannel(CHANNEL, tr("Marks, classes and deadlines"), NotificationManager.IMPORTANCE_DEFAULT))
             val open = Intent(context, MainActivity::class.java).apply(extra)
             val notification = NotificationCompat.Builder(context, channel)
                 .setSmallIcon(R.drawable.ic_notify)

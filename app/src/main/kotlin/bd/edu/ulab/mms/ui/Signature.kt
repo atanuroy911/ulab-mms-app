@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.layout.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
@@ -71,13 +72,13 @@ fun SignatureSheet(now: String?, close: () -> Unit, saved: () -> Unit) = Sheet("
     val paper = Modifier.fillMaxWidth().height(200.dp).clip(corner(14.dp)).background(Color.White).border(1.dp, MaterialTheme.colorScheme.outlineVariant, corner(14.dp))
     if (!drawing && now != null) {
         val image = remember(now) { Base64.decode(now.substringAfter(','), Base64.DEFAULT).let { BitmapFactory.decodeByteArray(it, 0, it.size)?.asImageBitmap() } }
-        Box(paper, Alignment.Center) { image?.let { Image(it, "Your signature", Modifier.padding(16.dp).fillMaxSize(), contentScale = ContentScale.Fit) } }
+        Box(paper, Alignment.Center) { image?.let { Image(it, tr("Your signature"), Modifier.padding(16.dp).fillMaxSize(), contentScale = ContentScale.Fit) } }
         Quiet("You are asked each time whether to put it on what you print.")
         Button({ drawing = true }, Modifier.fillMaxWidth(), !act.busy) { Text("Change it") }
         TextButton({ act.run { api.change(SaveSignatureMutation(Optional.absent())); saved(); say("Signature removed"); close() } }, Modifier.fillMaxWidth(), !act.busy) { Text("Remove it", color = MaterialTheme.colorScheme.error) }
     } else {
         Quiet("Sign in the box with your finger.")
-        androidx.compose.foundation.Canvas(paper.onSizeChanged { size = it.width to it.height }.semantics { contentDescription = "Box to sign in" }.pointerInput(Unit) {
+        androidx.compose.foundation.Canvas(paper.onSizeChanged { size = it.width to it.height }.semantics { contentDescription = tr("Box to sign in") }.pointerInput(Unit) {
             awaitEachGesture {
                 val down = awaitFirstDown()
                 down.consume()

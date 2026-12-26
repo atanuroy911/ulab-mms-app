@@ -33,9 +33,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.CheckCircle
 import bd.edu.ulab.mms.ui.Button
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Icon
+import bd.edu.ulab.mms.ui.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect

@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms
 
+import bd.edu.ulab.mms.data.tr
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
@@ -134,7 +135,7 @@ class TodayWidget : AppWidgetProvider() {
             fun ink(id: Int, color: ColorScheme.() -> Color) = paint(id, "setTextColor", color)
             // Some designs have see-through parts; on a home screen anything could be behind them.
             paint(R.id.back, "setColorFilter") { background.copy(alpha = 1f) }
-            v.setTextViewText(R.id.day, day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH)))
+            v.setTextViewText(R.id.day, tr(day.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))))
             ink(R.id.day) { onBackground }
             v.setOnClickPendingIntent(R.id.root, open(app, if (role == Role.STUDENT) "/student/dashboard" else "/home"))
             val rows = lines.orEmpty().take(most)
@@ -147,7 +148,7 @@ class TodayWidget : AppWidgetProvider() {
                 else -> null
             }
             v.setViewVisibility(R.id.note, if (note == null) View.GONE else View.VISIBLE)
-            v.setTextViewText(R.id.note, note.orEmpty())
+            v.setTextViewText(R.id.note, tr(note.orEmpty()))
             ink(R.id.note) { onSurfaceVariant }
             ROWS.forEachIndexed { i, row ->
                 val line = rows.getOrNull(i)
@@ -156,10 +157,10 @@ class TodayWidget : AppWidgetProvider() {
                 paint(PLATES[i], "setColorFilter") { (if (line.open) primary else surfaceContainer).copy(alpha = 1f) }
                 v.setTextViewText(NAMES[i], line.name)
                 ink(NAMES[i]) { if (line.open) onPrimary else onSurface }
-                v.setTextViewText(DETAILS[i], line.detail)
+                v.setTextViewText(DETAILS[i], tr(line.detail))
                 ink(DETAILS[i]) { if (line.open) onPrimary else onSurfaceVariant }
                 v.setViewVisibility(STATES[i], if (line.state == null) View.GONE else View.VISIBLE)
-                v.setTextViewText(STATES[i], line.state.orEmpty())
+                v.setTextViewText(STATES[i], tr(line.state.orEmpty()))
                 ink(STATES[i]) { if (line.open) onPrimary else onSurfaceVariant }
                 v.setOnClickPendingIntent(row, open(app, line.path))
             }

@@ -1,5 +1,7 @@
 package bd.edu.ulab.mms.ui
 
+import bd.edu.ulab.mms.data.Language
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.PaddingValues
@@ -47,12 +49,10 @@ import androidx.compose.material3.Badge
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
@@ -225,9 +225,16 @@ fun <T> Choice(options: List<Pair<T, String>>, chosen: T, modifier: Modifier = M
         }
     }
 
+/** Each language in its own words, so that everybody finds theirs. */
+@Composable
+fun LanguageChoice(modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    Choice(listOf(false to "English", true to "বাংলা"), Language.bangla, modifier) { Language.choose(context, it) }
+}
+
 /** You, at the top right of every main page. */
 @Composable
-fun AccountButton(name: String, onClick: () -> Unit) = IconButton(onClick, Modifier.padding(end = 8.dp).semantics { contentDescription = "Your account" }) { Initials(name, 36) }
+fun AccountButton(name: String, onClick: () -> Unit) = IconButton(onClick, Modifier.padding(end = 8.dp).semantics { contentDescription = tr("Your account") }) { Initials(name, 36) }
 
 /** Buttons with the website's corners. */
 @Composable
@@ -258,7 +265,7 @@ fun Figures(vararg items: Triple<String, String, Color>) = Row(Modifier.fillMaxW
 fun Skeleton() {
     val glow by rememberInfiniteTransition(label = "loading").animateFloat(0.45f, 1f, infiniteRepeatable(tween(800), RepeatMode.Reverse), label = "glow")
     val bar = MaterialTheme.colorScheme.surfaceContainerHighest
-    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = "Loading" }, Arrangement.spacedBy(12.dp)) {
+    Column(Modifier.fillMaxSize().padding(horizontal = 16.dp, vertical = 8.dp).clearAndSetSemantics { contentDescription = tr("Loading") }, Arrangement.spacedBy(12.dp)) {
         repeat(4) {
             Block {
                 Row(Modifier.alpha(glow), Arrangement.spacedBy(14.dp), Alignment.CenterVertically) {

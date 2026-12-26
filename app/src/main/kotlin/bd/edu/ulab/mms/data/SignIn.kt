@@ -50,7 +50,7 @@ fun openInBrowser(context: Context, uri: Uri) {
                 else context.startActivity(Intent.makeMainSelectorActivity(Intent.ACTION_MAIN, Intent.CATEGORY_APP_BROWSER).setData(uri).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
             }
     } catch (_: ActivityNotFoundException) {
-        Toast.makeText(context, "No browser is installed on this phone.", Toast.LENGTH_LONG).show()
+        Toast.makeText(context, tr("No browser is installed on this phone."), Toast.LENGTH_LONG).show()
     }
 }
 

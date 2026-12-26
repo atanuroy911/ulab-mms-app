@@ -161,10 +161,10 @@ class Updater(private val context: Context, private val api: Api, private val se
 
         private fun tell(context: Context, version: String) {
             context.getSystemService(NotificationManager::class.java)
-                .createNotificationChannel(NotificationChannel(CHANNEL, "New versions of this app", NotificationManager.IMPORTANCE_LOW))
+                .createNotificationChannel(NotificationChannel(CHANNEL, tr("New versions of this app"), NotificationManager.IMPORTANCE_LOW))
             val open = Intent(context, MainActivity::class.java).putExtra(OPEN_UPDATE, true)
             val n = NotificationCompat.Builder(context, CHANNEL).setSmallIcon(R.drawable.ic_notify).setColor(context.getColor(R.color.brand))
-                .setContentTitle("Version $version is ready").setContentText("Tap to update the app.")
+                .setContentTitle(tr("Version $version is ready")).setContentText(tr("Tap to update the app."))
                 .setContentIntent(PendingIntent.getActivity(context, 1, open, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT))
                 .setAutoCancel(true).build()
             try { notify(context, n) } catch (_: SecurityException) { /* Turned off a moment ago. */ }

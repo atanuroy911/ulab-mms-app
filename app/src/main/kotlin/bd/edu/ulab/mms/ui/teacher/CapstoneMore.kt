@@ -1,5 +1,6 @@
 package bd.edu.ulab.mms.ui.teacher
 
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.shape.CircleShape
@@ -7,6 +8,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -153,7 +155,7 @@ fun OverviewPage(back: () -> Unit, open: (String) -> Unit) {
                         Quiet("${g.marked} of ${count(g.students, "student")} marked by you")
                         g.members.forEach { s ->
                             val written = s.written.size
-                            Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = "${s.name}: $written of ${weeks.size} weeks written, ${s.waiting.size} waiting for you${if (s.peerReviewSent) ", peer review sent" else ""}" }, Arrangement.spacedBy(4.dp)) {
+                            Column(Modifier.fillMaxWidth().clearAndSetSemantics { contentDescription = tr("${s.name}: $written of ${weeks.size} weeks written, ${s.waiting.size} waiting for you${if (s.peerReviewSent) ", peer review sent" else ""}") }, Arrangement.spacedBy(4.dp)) {
                                 Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween) { Text(s.name, Modifier.weight(1f)); if (s.peerReviewSent) Quiet("Peer review sent") }
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(5.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                     weeks.forEach { w -> Dot(when (w.week) { in s.waiting -> MaterialTheme.colorScheme.primary; in s.written -> MaterialTheme.colorScheme.good; else -> MaterialTheme.colorScheme.surfaceContainerHighest }) }

@@ -1,5 +1,7 @@
 package bd.edu.ulab.mms.ui.student
 
+import bd.edu.ulab.mms.ui.Raw
+import bd.edu.ulab.mms.data.tr
 import android.app.Activity
 import android.os.Build
 import android.os.SystemClock
@@ -20,6 +22,8 @@ import androidx.compose.material.icons.automirrored.outlined.*
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
+import bd.edu.ulab.mms.ui.Icon
+import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -291,7 +295,7 @@ private fun Number(i: Int, done: Boolean, flag: Boolean, here: Boolean, onClick:
     val shape = corner(10.dp)
     Box(
         Modifier.size(40.dp).clip(shape).background(if (done) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceContainer).then(if (here) Modifier.border(2.dp, MaterialTheme.colorScheme.onSurface, shape) else Modifier)
-            .clickable(onClick = onClick).clearAndSetSemantics { contentDescription = "Question ${i + 1}, ${if (done) "answered" else "not answered"}${if (flag) ", marked for later" else ""}"; role = Role.Button; selected = here; onClick { onClick(); true } },
+            .clickable(onClick = onClick).clearAndSetSemantics { contentDescription = tr("Question ${i + 1}, ${if (done) "answered" else "not answered"}${if (flag) ", marked for later" else ""}"); role = Role.Button; selected = here; onClick { onClick(); true } },
         Alignment.Center,
     ) {
         Text("${i + 1}", fontWeight = FontWeight.SemiBold, color = if (done) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurface)
@@ -308,7 +312,7 @@ private fun Option(i: Int, text: bd.edu.ulab.mms.graphql.fragment.Rich, on: Bool
             RichText(text, Modifier.weight(1f))
         }
         // Over the text, so that a tap on a formula chooses it too.
-        Box(Modifier.matchParentSize().selectable(on, role = Role.RadioButton, onClick = choose).semantics { contentDescription = "Option ${'A' + i}: ${text.text}" })
+        Box(Modifier.matchParentSize().selectable(on, role = Role.RadioButton, onClick = choose).semantics { contentDescription = tr("Option ${'A' + i}: ${text.text}") })
     }
 }
 
@@ -375,9 +379,9 @@ private fun Reviewed(i: Int, q: Sitting.Question) = Block {
     } else {
         Quiet("Your answer")
         if (a == null) Text("Nothing written")
-        a?.text?.let { Text(it) }
+        a?.text?.let { Raw(it) }
         a?.code?.let { Mono(it) }
-        a?.blocks?.forEach { b -> if (b.picture != null) ExamPicture(b.picture) else Text(b.text.orEmpty()) }
+        a?.blocks?.forEach { b -> if (b.picture != null) ExamPicture(b.picture) else Raw(b.text.orEmpty()) }
         if (r != null && r.accepted.isNotEmpty()) { Quiet("Accepted"); Text(r.accepted.joinToString(" or ")) }
         r?.modelAnswer?.let { Quiet("A good answer"); if (q.type == QuestionKind.WRITTEN) RichText(it.rich) else Mono(it.rich.text) }
     }
