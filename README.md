@@ -104,5 +104,6 @@ Publish the website first when its API changed: until it runs that version, new 
   added to `Skins.kt`. Fonts: Geist, Geist Mono, Space Grotesk, Orbitron and Oswald, all under the OFL (`licenses/`).
 - **Widget** (`TodayWidget.kt`, `data/Today.kt`): the same classes as on Home, looked for about every 30 minutes by day and whenever the app
   is left. Anybody holding the phone can read it, so it has courses, times and rooms only. Signing out empties it.
-- **Icon**: the university's crest (`drawable-nodpi/ic_crest.webp`, one colour in `ic_crest_plain.xml`). Android can't change it from the
-  server, so a new crest needs a release.
+- **Name and icon**: "MMS App", with the pen and the sun of the university's crest on its blue (`ic_app_*.xml`). The website saved to the
+  home screen is "ULAB MMS" with the whole crest on white, so the two can be told apart. Android can't change them from the server, so
+  another icon needs a release.

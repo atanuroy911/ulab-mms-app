@@ -1,0 +1,6 @@
+<!-- The pen in one colour, for themed icons. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <group android:translateX="-14.985" android:translateY="-13.42" android:scaleX="0.27" android:scaleY="0.27">
+        <path android:fillColor="#FFFFFF" android:fillType="evenOdd" android:pathData="M226,168 H285 L282,182 L275,190.5 H236 L229,182 Z M236.5,193.5 H253.8 V254.2 A6,6 0 0 0 253.8,265.8 V324 H252 C248,300 237,281 218,273 C232,258 236.5,226 236.5,193.5 Z M257.2,193.5 H274.5 C274.5,226 279,258 293,273 C274,281 263,300 259,324 H257.2 V265.8 A6,6 0 0 0 257.2,254.2 Z" />
+    </group>
+</vector>
