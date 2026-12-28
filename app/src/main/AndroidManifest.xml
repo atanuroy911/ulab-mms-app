@@ -9,6 +9,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Teachers who lock the app: the phone's own fingerprint question. -->
+    <uses-permission android:name="android.permission.USE_BIOMETRIC" />
     <!-- Students: no other app draws over an exam. -->
     <uses-permission android:name="android.permission.HIDE_OVERLAY_WINDOWS" />
     <!-- Installing the app's own new version, which the phone always asks about first. -->

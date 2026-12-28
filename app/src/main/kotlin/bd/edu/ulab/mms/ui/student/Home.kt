@@ -20,6 +20,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -30,6 +31,8 @@ import androidx.compose.ui.unit.dp
 import androidx.core.net.toUri
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.data.anotherDay
+import bd.edu.ulab.mms.data.fromToday
 import bd.edu.ulab.mms.data.today
 import java.time.LocalDate
 import bd.edu.ulab.mms.data.openInBrowser
@@ -71,7 +74,8 @@ fun HomePage(onUnread: (Int) -> Unit, toTab: (String) -> Unit, open: (String) ->
     Page("Welcome, ${firstName(person?.name.orEmpty())}", null) { m ->
         val home = rememberLoaded("home") { it.query(StudentHomeQuery()) }
         LaunchedEffect(home.data) { home.data?.let { onUnread(it.myNotifications.unread) } }
-        LoadedPage(home, m) { d ->
+        LoadedPage(home, m) { all ->
+            val d = if (fromToday(home.old)) all else remember(all) { all.anotherDay() }
             val now = d.myCourses.filter { !it.past }
             val exams = d.myQuickExams.map { it.quickExamFields }
             val soon = exams.filter { it.canStart() || it.state == QuickExamState.UPCOMING }

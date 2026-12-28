@@ -115,6 +115,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
             say("Kept on this phone. It goes out when there is a connection.")
         }
         // The page is from before the connection went: what is there now has to be looked at first.
+        if (loaded.old != null) loaded.settle()
         if (loaded.old != null) return@run keep()
         val r = try { api.change(SaveMarksMutation(courseId, examId, marks)).saveMarks } catch (x: ApiException) { if (x.offline) return@run keep() else throw x }
         val refused = r.refused.associate { it.studentRecordId to it.reason }

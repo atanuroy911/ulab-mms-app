@@ -23,6 +23,7 @@ import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavHostController
 import androidx.navigation.compose.composable
 import bd.edu.ulab.mms.data.Api
+import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.OldIsFine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.withContext
@@ -52,6 +53,8 @@ class Crumbs(private val nav: NavHostController, private val api: Api, private v
         val now = api.changes.get()
         if (names[place] != null && asked[place] == now) return
         try {
+            // The name from last time, until the server has said it again.
+            if (names[place] == null) try { withContext(OldIsFine(only = true)) { name(api, place) }?.let { names[place] = it } } catch (_: ApiException) { }
             withContext(OldIsFine()) { name(api, place) }?.let { names[place] = it; asked[place] = now }
         } catch (e: CancellationException) {
             throw e

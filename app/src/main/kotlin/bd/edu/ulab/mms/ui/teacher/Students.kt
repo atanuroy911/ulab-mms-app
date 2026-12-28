@@ -126,7 +126,8 @@ fun StudentPage(id: String, recordId: String, back: () -> Unit) = Page("Student"
                         Picker("Status", listOf(StudentStatus.ENROLLED to "Taking the course", StudentStatus.WITHDRAWN to "Withdrawn (W)", StudentStatus.INCOMPLETE to "Incomplete (I)"), now) { if (it != now) asking = it }
                         Toggle("On probation", s.probation, enabled = !act.busy) { change(StudentInput(probation = Optional.present(it))) }
                         Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-                            Link("Correct name or ID") { editing = true }
+                            // The form starts from what is there now, not from what was kept.
+                            Link("Correct name or ID") { act.run { loaded.settle(); editing = true } }
                             if (s.marks.all { it.mark == null }) Link("Remove") { removing = true }
                         }
                     }

@@ -43,7 +43,7 @@ fun CoPoSetupPage(id: String, back: () -> Unit) {
     val api = App.of(LocalContext.current).api
     val say = LocalSay.current
     val act = rememberAct()
-    val loaded = rememberLoaded("coposetup") { it.query(CoPoPageQuery(id)) }
+    val loaded = rememberLoaded("coposetup", keptFirst = false) { it.query(CoPoPageQuery(id)) }
     // By CO, as numbers; null while nothing has been changed.
     var changed by rememberSaveable { mutableStateOf<ArrayList<ArrayList<Int>>?>(null) }
     var rows by rememberSaveable { mutableIntStateOf(0) }

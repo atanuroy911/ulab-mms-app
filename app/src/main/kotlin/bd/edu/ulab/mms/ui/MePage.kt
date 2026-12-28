@@ -8,6 +8,7 @@ import bd.edu.ulab.mms.graphql.SaveJournalEmailsMutation
 import android.content.Intent
 import android.os.Build
 import android.provider.Settings
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,9 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Badge
 import androidx.compose.material.icons.outlined.BugReport
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Draw
+import androidx.compose.material.icons.outlined.Fingerprint
 import androidx.compose.material.icons.outlined.Notifications
 import androidx.compose.material.icons.outlined.Palette
 import androidx.compose.material.icons.outlined.Settings
@@ -45,6 +48,8 @@ import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.Look
 import bd.edu.ulab.mms.data.NotificationWorker
 import bd.edu.ulab.mms.data.Reminders
+import bd.edu.ulab.mms.data.hideFromRecents
+import bd.edu.ulab.mms.data.tr
 import androidx.compose.material.icons.outlined.Alarm
 import androidx.compose.runtime.rememberCoroutineScope
 import kotlinx.coroutines.launch
@@ -78,6 +83,10 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
     var remind by remember { mutableStateOf(app.session.remind) }
     val scope = rememberCoroutineScope()
+    val proof = LocalProof.current
+    val activity = LocalActivity.current
+    var locks by remember { mutableStateOf(app.session.lock) }
+    var news by remember { mutableStateOf(false) }
     var offer by remember { mutableStateOf(TodayWidget.canOffer(context)) }
     LifecycleResumeEffect(Unit) { notify = NotificationWorker.canNotify(context); offer = TodayWidget.canOffer(context); onPauseOrDispose {} }
     CardList(modifier) {
@@ -118,9 +127,17 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
                     remind = !remind; app.session.remind = remind
                     scope.launch { Reminders.plan(app) }
                 },
+                *(if (teacher) arrayOf(Item(Icons.Outlined.Fingerprint, "App lock", if (!app.lock.possible) "Needs a screen lock on this phone" else if (locks) "On: your fingerprint or the phone's lock" else "Off") {
+                    if (!app.lock.possible) context.startActivity(Intent(Settings.ACTION_SECURITY_SETTINGS))
+                    // Also to turn it off, or whoever holds the open app could.
+                    else proof.ask(tr(if (locks) "Turn the app lock off" else "Turn the app lock on")) {
+                        locks = !locks; app.lock.set(locks); activity?.let { hideFromRecents(it, locks) }
+                    }
+                }) else emptyArray()),
                 Item(Icons.Outlined.SystemUpdate, "Check for updates", "You have version ${BuildConfig.VERSION_NAME}") {
                     act.run { app.updater.check(now = true); say(app.updater.newer?.let { "Version $it is ready" } ?: "You have the newest version") }
                 },
+                Item(Icons.Outlined.AutoAwesome, "What's new", "What the last versions brought") { news = true },
                 Item(Icons.Outlined.BugReport, "Report a problem", "Or tell us what would help", onClick = openReport),
                 Item(Icons.Outlined.Settings, if (teacher) "More settings" else "The website", if (teacher) "Security, passkeys, AI assistants" else "The same account, in the browser", web = true) { web(if (teacher) "/settings" else "/student/dashboard") },
             )
@@ -142,6 +159,7 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
         item { OutlinedButton(onClick = { leaving = true }, enabled = !act.busy, modifier = Modifier.fillMaxWidth()) { Text("Sign out", color = MaterialTheme.colorScheme.error) } }
         item { Quiet("Version ${BuildConfig.VERSION_NAME}", Modifier.fillMaxWidth(), TextAlign.Center) }
     }
+    if (news) NewsAll(teacher) { news = false }
     if (editing) Sheet("Name and designation", { editing = false }) {
         var name by remember { mutableStateOf(person?.name.orEmpty()) }
         var designation by remember { mutableStateOf(me.data?.designation.orEmpty()) }

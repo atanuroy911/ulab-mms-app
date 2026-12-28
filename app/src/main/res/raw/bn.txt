@@ -1598,3 +1598,25 @@ Needs notifications = নোটিফিকেশন চালু থাকত�
 Class at {} = ক্লাস {}
 No attendance for {}, {} and {#} more = উপস্থিতি নেওয়া হয়নি: {}, {} ও আরও {#} দিন
 No attendance for {} and {} = উপস্থিতি নেওয়া হয়নি: {} ও {}
+
+# --- What's new
+What's new = নতুন কী আছে
+What the last versions brought = গত সংস্করণগুলোয় যা যোগ হয়েছে
+Got it = ঠিক আছে
+Pages open at once with what was there last time, and the newest follows a moment later. = পেজ সঙ্গে সঙ্গে আগের তথ্য নিয়ে খোলে, একটু পরেই নতুন তথ্য আসে।
+Lock the app with your fingerprint or the phone's own lock. Turn it on under Account. = আঙুলের ছাপ বা ফোনের নিজের লক দিয়ে অ্যাপটি লক করুন। অ্যাকাউন্ট থেকে চালু করুন।
+A reminder before each class. Turn it off under Account if you don't want it. = প্রতি ক্লাসের আগে একটি রিমাইন্ডার। না চাইলে অ্যাকাউন্ট থেকে বন্ধ করুন।
+Enter marks and take attendance without a connection. They go out by themselves later. = সংযোগ ছাড়াই নম্বর দিন ও উপস্থিতি নিন। পরে নিজে থেকেই পাঠানো হবে।
+The whole app in Bangla. Choose the language under Account. = পুরো অ্যাপ বাংলায়। অ্যাকাউন্ট থেকে ভাষা বেছে নিন।
+
+# --- App lock
+App lock = অ্যাপ লক
+On: your fingerprint or the phone's lock = চালু: আপনার আঙুলের ছাপ বা ফোনের লক
+Needs a screen lock on this phone = এই ফোনে স্ক্রিন লক থাকতে হবে
+Turn the app lock on = অ্যাপ লক চালু করুন
+Turn the app lock off = অ্যাপ লক বন্ধ করুন
+Open MMS = MMS খুলুন
+MMS is locked = MMS লক করা আছে
+Use your fingerprint or the phone's own lock. = আঙুলের ছাপ বা ফোনের নিজের লক ব্যবহার করুন।
+Unlock = আনলক করুন
+Updating = হালনাগাদ হচ্ছে

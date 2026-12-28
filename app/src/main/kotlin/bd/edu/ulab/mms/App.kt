@@ -2,10 +2,12 @@ package bd.edu.ulab.mms
 
 import bd.edu.ulab.mms.data.Language
 import android.app.Application
+import android.app.KeyguardManager
 import android.content.Context
 import bd.edu.ulab.mms.data.Api
 import bd.edu.ulab.mms.data.Brand
 import bd.edu.ulab.mms.data.Kept
+import bd.edu.ulab.mms.data.Lock
 import bd.edu.ulab.mms.data.Looks
 import bd.edu.ulab.mms.data.SessionStore
 import bd.edu.ulab.mms.data.SignIn
@@ -41,6 +43,7 @@ class App : Application() {
     val brand by lazy { Brand(this, session) }
     val looks by lazy { Looks(session, api) }
     val signIn by lazy { SignIn(session, api) }
+    val lock by lazy { Lock(session, getSystemService(KeyguardManager::class.java)) }
     val updater by lazy { Updater(this, api, session) }
 
     companion object {

@@ -20,8 +20,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import okio.Buffer
 
-/** Whoever loads with this is fine with an older answer when there is no connection, and learns from [at] how old it is. */
-class OldIsFine : AbstractCoroutineContextElement(OldIsFine) {
+/**
+ * Whoever loads with this is fine with an older answer when there is no connection, and learns from [at] how old it is.
+ * [only]: just what is on the phone, without asking the server - to show something while the newest is on its way.
+ */
+class OldIsFine(val only: Boolean = false) : AbstractCoroutineContextElement(OldIsFine) {
     var at: Long? = null
 
     companion object Key : CoroutineContext.Key<OldIsFine>
@@ -61,6 +64,9 @@ class Kept(context: Context, private val session: SessionStore) {
             }
         }
     }
+
+    /** When it came; 0 when there is none. */
+    suspend fun at(query: Query<*>): Long = withContext(Dispatchers.IO) { if (query.name() in PAGES) file(query).lastModified() else 0 }
 
     /** The answer and when it came, or null. */
     suspend fun <D : Query.Data> read(query: Query<D>): Pair<D, Long>? = withContext(Dispatchers.IO) {

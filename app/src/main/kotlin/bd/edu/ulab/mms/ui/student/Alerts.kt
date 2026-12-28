@@ -46,7 +46,7 @@ import bd.edu.ulab.mms.ui.rememberLoaded
 fun AlertsPage(back: () -> Unit, open: (String) -> Unit, onRead: () -> Unit) = Page("Updates", back) { m ->
     val context = LocalContext.current
     val app = App.of(context)
-    val notes = rememberLoaded("alerts") { it.query(MyNotificationsQuery()).myNotifications }
+    val notes = rememberLoaded("alerts", keptFirst = false) { it.query(MyNotificationsQuery()).myNotifications }
     var allowed by remember { mutableStateOf(NotificationWorker.canNotify(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { allowed = it }
     LaunchedEffect(notes.data) {

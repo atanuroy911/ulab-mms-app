@@ -29,6 +29,7 @@ import bd.edu.ulab.mms.ui.*
 import bd.edu.ulab.mms.ui.Button
 import bd.edu.ulab.mms.ui.OutlinedButton
 import com.apollographql.apollo.api.Optional
+import com.apollographql.apollo.api.Query
 
 /** Today: the classes there are, and what is waiting. Each thing here is one tap from being done. */
 @Composable
@@ -40,19 +41,23 @@ fun TeacherHome(onWaiting: (Int) -> Unit, open: (String) -> Unit) {
     var tried by rememberSaveable { mutableStateOf<String?>(null) }
     Page("Hello, ${firstName(person?.name.orEmpty())}", null) { m ->
         val home = rememberLoaded("home") { it.query(TeacherHomeQuery()) }
-        LaunchedEffect(home.data) { home.data?.let { onWaiting(it.attention.size); if (home.old == null) app.session.seenWaiting = it.attention.map { a -> waitingKey(a.id, a.text) }.toSet() } }
+        LaunchedEffect(home.data, home.old) { home.data?.let { onWaiting(it.attention.size); if (home.old == null) app.session.seenWaiting = it.attention.map { a -> waitingKey(a.id, a.text) }.toSet() } }
         val waiting by app.unsent.all.collectAsStateWithLifecycle()
         val left = waiting.marks + waiting.classes.size
         var before by remember { mutableIntStateOf(left) }
         LaunchedEffect(left) { if (left < before) home.refresh(pulled = true); before = left }
-        // Today's class lists, so that attendance can be taken by hand should the classroom have no connection.
-        LaunchedEffect(home.data) {
-            if (home.old == null) home.data?.today(LocalDate.now())?.forEach { c ->
-                val list = CourseStudentsQuery(c.id)
-                if ((app.kept.read(list)?.second ?: 0) < System.currentTimeMillis() - 12 * 60 * 60_000L) runCatching { app.api.query(list) }.onFailure { if (it is CancellationException) throw it }
+        // Fetched ahead, one after the other: today's class lists, so that attendance can be taken by hand should the classroom
+        // have no connection, and the running courses, so that they open at once.
+        LaunchedEffect(home.data, home.old) {
+            val d = home.data?.takeIf { home.old == null } ?: return@LaunchedEffect
+            suspend fun <D : Query.Data> ahead(query: Query<D>, hours: Int) {
+                if (app.kept.at(query) < System.currentTimeMillis() - hours * 60 * 60_000L) runCatching { app.api.query(query) }.onFailure { if (it is CancellationException) throw it }
             }
+            d.today(LocalDate.now()).forEach { ahead(CourseStudentsQuery(it.id), 12) }
+            d.courses.filter { !it.finished }.take(8).forEach { ahead(CourseOverviewQuery(it.id), 6); ahead(CourseExamsQuery(it.id), 24) }
         }
-        LoadedPage(home, m) { d ->
+        LoadedPage(home, m) { all ->
+            val d = if (fromToday(home.old)) all else remember(all) { all.anotherDay() }
             val now = LocalDate.now()
             val today = d.today(now)
             CardList {

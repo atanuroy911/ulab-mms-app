@@ -6,6 +6,7 @@ import android.net.Uri
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -15,15 +16,20 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import bd.edu.ulab.mms.data.LINK_HOSTS
 import bd.edu.ulab.mms.data.NotificationWorker
+import bd.edu.ulab.mms.data.Proof
 import bd.edu.ulab.mms.data.Reminders
 import bd.edu.ulab.mms.data.Updater
+import bd.edu.ulab.mms.data.hideFromRecents
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.data.shortcuts
 import bd.edu.ulab.mms.data.studentRoute
 import bd.edu.ulab.mms.data.teacherRoute
 import bd.edu.ulab.mms.graphql.type.Role
 import bd.edu.ulab.mms.ui.Backdrop
+import bd.edu.ulab.mms.ui.LocalProof
+import bd.edu.ulab.mms.ui.LockGate
 import bd.edu.ulab.mms.ui.MmsTheme
+import bd.edu.ulab.mms.ui.NewsOnce
 import bd.edu.ulab.mms.ui.SignInPage
 import bd.edu.ulab.mms.ui.UpdateGate
 import bd.edu.ulab.mms.ui.student.StudentApp
@@ -31,6 +37,7 @@ import bd.edu.ulab.mms.ui.teacher.TeacherApp
 import kotlinx.coroutines.launch
 
 class MainActivity : ComponentActivity() {
+    private val proof = Proof(this)
     private var signInError by mutableStateOf<String?>(null)
     private var signingIn by mutableStateOf(false)
     private var openAlerts by mutableStateOf(false)
@@ -46,8 +53,9 @@ class MainActivity : ComponentActivity() {
         lifecycleScope.launch { app.api.retire() }
         app.updater.tidy()
         Updater.schedule(this)
+        hideFromRecents(this, app.session.lock)
         setContent {
-            MmsTheme {
+            CompositionLocalProvider(LocalProof provides proof) { MmsTheme {
                 Backdrop {
                     val person by app.session.person.collectAsStateWithLifecycle()
                     LaunchedEffect(person?.role) { if (person != null) app.looks.refresh() }
@@ -58,13 +66,13 @@ class MainActivity : ComponentActivity() {
                     LaunchedEffect(link, person?.role) { link?.let { if (person != null && route == null) { link = null; openInBrowser(this@MainActivity, it) } } }
                     UpdateGate(openUpdate, { openUpdate = false }) {
                         when (person?.role) {
-                            Role.STUDENT -> StudentApp(openAlerts, { openAlerts = false }, route) { link = null }
-                            Role.TEACHER -> TeacherApp(route) { link = null }
+                            Role.STUDENT -> { StudentApp(openAlerts, { openAlerts = false }, route) { link = null }; NewsOnce(teacher = false) }
+                            Role.TEACHER -> LockGate { TeacherApp(route) { link = null }; NewsOnce(teacher = true) }
                             else -> SignInPage(signInError, signingIn) { signInError = null; app.signIn.open(this@MainActivity) }
                         }
                     }
                 }
-            }
+            } }
         }
     }
 
@@ -72,12 +80,14 @@ class MainActivity : ComponentActivity() {
     override fun onStart() {
         super.onStart()
         App.of(this).inFront = true
+        App.of(this).lock.back()
         App.of(this).unsent.now()
     }
 
     override fun onStop() {
         super.onStop()
         App.of(this).inFront = false
+        if (!isChangingConfigurations) App.of(this).lock.left()
         lifecycleScope.launch { Reminders.plan(App.of(this@MainActivity)) }
         TodayWidget.refresh(this)
     }

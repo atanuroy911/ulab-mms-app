@@ -48,6 +48,7 @@ class Api(private val session: SessionStore, private val kept: Kept) {
 
     suspend fun <D : Query.Data> query(query: Query<D>): D =
         try {
+            if (currentCoroutineContext()[OldIsFine]?.only == true) throw ApiException("Not on this phone yet.", ApiException.OFFLINE)
             signedIn(query).also { kept.save(query, it) }
         } catch (e: ApiException) {
             val old = currentCoroutineContext()[OldIsFine]

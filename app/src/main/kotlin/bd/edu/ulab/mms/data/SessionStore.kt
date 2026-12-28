@@ -57,7 +57,11 @@ class SessionStore(context: Context) {
             prefs.edit(commit = true) { putString("retired", encrypt("${old.access}\n${old.refresh}")); putBoolean("updated", true) }
             clear()
         }
-        prefs.edit(commit = true) { putInt("build", BuildConfig.VERSION_CODE) }
+        prefs.edit(commit = true) {
+            putInt("build", BuildConfig.VERSION_CODE)
+            // Not after a first install; and somebody who skipped a version hears about that one too.
+            if ((before > 0 || old != null) && !prefs.contains("newsSince")) putInt("newsSince", before)
+        }
     }
 
     /** The sign-in from before the update, until the server has been told it is over (Api.retire). */
@@ -86,6 +90,16 @@ class SessionStore(context: Context) {
     var server: String
         get() = (if (BuildConfig.DEBUG) prefs.getString("server", null) else null) ?: BuildConfig.SERVER
         set(value) = prefs.edit { putString("server", value.trim().trimEnd('/')) }
+
+    /** The build whose news the person has not seen anything newer of; null: nothing to tell. */
+    var newsSince: Int?
+        get() = if (prefs.contains("newsSince")) prefs.getInt("newsSince", 0) else null
+        set(value) = prefs.edit { if (value == null) remove("newsSince") else putInt("newsSince", value) }
+
+    /** Teachers: the app opens with the phone's own lock. About this phone, so it stays after signing out. */
+    var lock: Boolean
+        get() = prefs.getBoolean("lock", false)
+        set(value) = prefs.edit(commit = true) { putBoolean("lock", value) }
 
     /** A reminder before each class. */
     var remind: Boolean
