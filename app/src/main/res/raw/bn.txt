@@ -1555,3 +1555,46 @@ Final Exam = ফাইনাল পরীক্ষা
 {#} votes = {#} ভোট
 {#} points = {#} পয়েন্ট
 {#} hours = {#} ঘণ্টা
+
+# --- Without a connection
+{#} mark(s) waiting for a connection = {#}টি নম্বর সংযোগের অপেক্ষায়
+{#} mark(s) waiting for your decision = {#}টি নম্বর আপনার সিদ্ধান্তের অপেক্ষায়
+Waiting for a connection = সংযোগের অপেক্ষায়
+Waiting for a connection. You can still change it. = সংযোগের অপেক্ষায়। এখনো বদলানো যাবে।
+Waiting for your decision = আপনার সিদ্ধান্তের অপেক্ষায়
+Not finished = শেষ হয়নি
+Attendance of {} = {}-এর উপস্থিতি
+Finish and send = শেষ করে পাঠান
+Kept on this phone. It goes out when there is a connection. = এই ফোনে রাখা হয়েছে। সংযোগ এলে পাঠানো হবে।
+Every tap is kept on this phone. Whoever you leave out is absent. = প্রতিটি চাপ এই ফোনে থাকে। যাকে বাদ দেবেন সে অনুপস্থিত।
+That day is recorded already = ওই দিনের উপস্থিতি আগেই আছে
+Its attendance came from somewhere else meanwhile. Nothing has been changed. = এর মধ্যে অন্য কোথাও থেকে উপস্থিতি এসেছে। কিছু বদলানো হয়নি।
+Replace it with this one = এটি দিয়ে বদলে দিন
+Keep what is recorded = যা আছে তা-ই রাখুন
+Delete this sheet = এই তালিকা মুছুন
+Delete this sheet? = এই তালিকা মুছবেন?
+It has not been sent, so nothing of it is kept. = এটি পাঠানো হয়নি, তাই কিছুই থাকবে না।
+Take it by hand = হাতে উপস্থিতি নিন
+Take it by hand, send it later = হাতে উপস্থিতি নিন, পরে পাঠান
+No connection? Take it by hand and it goes out later. = সংযোগ নেই? হাতে নিন, পরে পাঠানো হবে।
+This mark was removed somewhere else meanwhile. = এর মধ্যে অন্য কোথাও থেকে নম্বরটি মুছে ফেলা হয়েছে।
+Changed to {#} somewhere else meanwhile. = এর মধ্যে অন্য কোথাও থেকে {#} করা হয়েছে।
+Keep {#} = {#} রাখুন
+Leave it removed = মোছাই থাক
+Use mine = আমারটি দিন
+Discard mine = আমারটি বাদ দিন
+This student is no longer in the class. = এই শিক্ষার্থী আর ক্লাসে নেই।
+The exam has been changed since. Enter this mark again. = এর মধ্যে পরীক্ষাটি বদলানো হয়েছে। নম্বরটি আবার দিন।
+Marks or attendance on this phone have not been sent yet. Signing out deletes them. = এই ফোনের কিছু নম্বর বা উপস্থিতি এখনো পাঠানো হয়নি। সাইন আউট করলে সেগুলো মুছে যাবে।
+{#} mark(s) sent = {#}টি নম্বর পাঠানো হয়েছে
+Attendance sent = উপস্থিতি পাঠানো হয়েছে
+{#} waiting for your decision = {#}টি আপনার সিদ্ধান্তের অপেক্ষায়
+Not everything could be sent = সব পাঠানো যায়নি
+
+# --- Class reminders
+Class reminders = ক্লাসের রিমাইন্ডার
+On: about 15 minutes before a class = চালু: ক্লাসের প্রায় 15 মিনিট আগে
+Needs notifications = নোটিফিকেশন চালু থাকতে হবে
+Class at {} = ক্লাস {}
+No attendance for {}, {} and {#} more = উপস্থিতি নেওয়া হয়নি: {}, {} ও আরও {#} দিন
+No attendance for {} and {} = উপস্থিতি নেওয়া হয়নি: {} ও {}

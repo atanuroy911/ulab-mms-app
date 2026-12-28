@@ -44,6 +44,7 @@ import bd.edu.ulab.mms.ui.Tab
 import bd.edu.ulab.mms.ui.ReportPage
 import bd.edu.ulab.mms.ui.TabbedApp
 import bd.edu.ulab.mms.ui.tab
+import bd.edu.ulab.mms.ui.toPage
 import bd.edu.ulab.mms.ui.toTab
 
 private val TABS = listOf("home", "checkin", "courses", "exams", "capstone")
@@ -67,10 +68,10 @@ fun StudentApp(openAlerts: Boolean, onAlertsOpened: () -> Unit, link: String?, o
         ),
         nav,
         actions = {
-            IconButton(onClick = { nav.navigate("alerts") { launchSingleTop = true } }) {
+            IconButton(onClick = { nav.toPage("alerts") }) {
                 BadgedBox(badge = { if (unread > 0) Badge { Text(if (unread > 99) "99+" else "$unread") } }) { Icon(Icons.Outlined.Notifications, if (unread > 0) "Updates, $unread new" else "Updates") }
             }
-            AccountButton(person?.name.orEmpty()) { nav.navigate("me") { launchSingleTop = true } }
+            AccountButton(person?.name.orEmpty()) { nav.toPage("me") }
         },
     ) {
         tab("home") { HomePage(onUnread = { unread = it }, toTab = nav::toTab, open = nav::navigate) }
@@ -93,8 +94,8 @@ fun StudentApp(openAlerts: Boolean, onAlertsOpened: () -> Unit, link: String?, o
             JournalPage(e.about, e.arguments?.getString("week")?.toIntOrNull() ?: 0, back)
         }
     }
-    LaunchedEffect(link) { if (link != null) { if (link in TABS) nav.toTab(link, link = true) else nav.navigate(link) { launchSingleTop = true }; onLinkOpened() } }
-    LaunchedEffect(openAlerts) { if (openAlerts) { nav.navigate("alerts") { launchSingleTop = true }; onAlertsOpened() } }
+    LaunchedEffect(link) { if (link != null) { if (link in TABS) nav.toTab(link, link = true) else nav.toPage(link); onLinkOpened() } }
+    LaunchedEffect(openAlerts) { if (openAlerts) { nav.toPage("alerts"); onAlertsOpened() } }
 }
 
 private val NavBackStackEntry.about get() = arguments?.getString("id").orEmpty()

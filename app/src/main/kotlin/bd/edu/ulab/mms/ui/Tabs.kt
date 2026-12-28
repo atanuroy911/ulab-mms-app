@@ -67,6 +67,14 @@ import androidx.navigation.compose.rememberNavController
 /** `here`: the filled icon, for the page you are on. */
 class Tab(val route: String, val label: String, val icon: ImageVector, val here: ImageVector, val badge: Int = 0)
 
+/** Opens a page unless it is the one on the screen (two quick taps). The same page about another class is another page:
+ * launchSingleTop would keep showing the first one's content. */
+fun NavController.toPage(route: String) {
+    val e = currentBackStackEntry
+    val here = e?.destination?.route?.replace(Regex("\\{(\\w+)\\}")) { e.arguments?.getString(it.groupValues[1]).orEmpty() }
+    if (here != route) navigate(route)
+}
+
 /** A tab goes back to where it was left; a [link] from outside to the tab's own page. */
 fun NavController.toTab(route: String, link: Boolean = false) = navigate(route) {
     popUpTo(graph.findStartDestination().id) { saveState = !link }

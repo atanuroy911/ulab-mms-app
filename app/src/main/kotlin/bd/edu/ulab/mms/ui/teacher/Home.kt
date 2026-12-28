@@ -16,6 +16,8 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import java.time.LocalDate
+import kotlin.coroutines.cancellation.CancellationException
+import androidx.compose.runtime.saveable.rememberSaveable
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 import bd.edu.ulab.mms.App
@@ -35,21 +37,38 @@ fun TeacherHome(onWaiting: (Int) -> Unit, open: (String) -> Unit) {
     val person by app.session.person.collectAsStateWithLifecycle()
     val web = rememberWeb()
     val act = rememberAct()
+    var tried by rememberSaveable { mutableStateOf<String?>(null) }
     Page("Hello, ${firstName(person?.name.orEmpty())}", null) { m ->
         val home = rememberLoaded("home") { it.query(TeacherHomeQuery()) }
         LaunchedEffect(home.data) { home.data?.let { onWaiting(it.attention.size); if (home.old == null) app.session.seenWaiting = it.attention.map { a -> waitingKey(a.id, a.text) }.toSet() } }
+        val waiting by app.unsent.all.collectAsStateWithLifecycle()
+        val left = waiting.marks + waiting.classes.size
+        var before by remember { mutableIntStateOf(left) }
+        LaunchedEffect(left) { if (left < before) home.refresh(pulled = true); before = left }
+        // Today's class lists, so that attendance can be taken by hand should the classroom have no connection.
+        LaunchedEffect(home.data) {
+            if (home.old == null) home.data?.today(LocalDate.now())?.forEach { c ->
+                val list = CourseStudentsQuery(c.id)
+                if ((app.kept.read(list)?.second ?: 0) < System.currentTimeMillis() - 12 * 60 * 60_000L) runCatching { app.api.query(list) }.onFailure { if (it is CancellationException) throw it }
+            }
+        }
         LoadedPage(home, m) { d ->
             val now = LocalDate.now()
             val today = d.today(now)
             CardList {
                 item { Quiet(now.format(DateTimeFormatter.ofPattern("EEEE, d MMMM", Locale.ENGLISH))) }
                 item { UpdateBanner() }
-                if (act.error != null) item { Wrong(act) }
+                item { UnsentCard(open) }
+                if (act.error != null) item {
+                    Wrong(act)
+                    val at = tried
+                    if (act.error?.offline == true && at != null) OutlinedButton({ open("course/$at/sheet/$now") }, Modifier.fillMaxWidth()) { Text("Take it by hand, send it later") }
+                }
                 item { Heading("Today") }
                 if (today.isEmpty()) item { Block { Text("No classes today", fontWeight = FontWeight.Medium); Quiet("Classes show here on the days set in a course's settings.") } }
                 items(today.size, { "t${today[it].id}" }) { i ->
                     val c = today[i]
-                    TodayCard(c, act.busy, open) { act.run { app.api.change(StartClassMutation(c.id)); open("course/${c.id}/code") } }
+                    TodayCard(c, act.busy, open) { tried = c.id; act.run { app.api.change(StartClassMutation(c.id)); open("course/${c.id}/code") } }
                 }
                 item { Heading("Waiting for you") }
                 if (d.attention.isEmpty()) item { Block { Text("All done", fontWeight = FontWeight.Medium); Quiet("Nothing is waiting for you.") } }

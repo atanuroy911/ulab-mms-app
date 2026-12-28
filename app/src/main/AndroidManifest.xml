@@ -81,6 +81,9 @@
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_today" />
         </receiver>
 
+        <!-- "Class at 10:00 AM", a little before. -->
+        <receiver android:name=".data.Reminders" android:exported="false" />
+
         <!-- Lends a downloaded file to the app that opens it (a spreadsheet, or the installer). -->
         <provider
             android:name="androidx.core.content.FileProvider"

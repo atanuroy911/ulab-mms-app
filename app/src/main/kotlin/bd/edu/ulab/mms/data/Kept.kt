@@ -29,7 +29,8 @@ class OldIsFine : AbstractCoroutineContextElement(OldIsFine) {
 
 /**
  * The last answers of the pages that only show something, for when there is no connection: encrypted, on this phone only, and gone
- * after signing out. Pages with a form are not among them, or old settings could be saved over newer ones.
+ * after signing out. Pages with a form are not among them, or old settings could be saved over newer ones;
+ * marks are, because Unsent looks at what is there before it sends one.
  */
 class Kept(context: Context, private val session: SessionStore) {
     private val dir = File(context.noBackupFilesDir, "kept")
@@ -82,7 +83,7 @@ class Kept(context: Context, private val session: SessionStore) {
         private const val LONGEST = 1_500_000
         private const val OLDEST = 14L * 24 * 60 * 60 * 1000
         private val PAGES = setOf(
-            "TeacherHome", "Courses", "CourseOverview", "CourseClasses", "CourseStudents", "CourseExams", "CourseStudentPage", "CoPoPage", "QuickExams", "CapstoneGroups", "CapstoneOverview",
+            "TeacherHome", "Courses", "CourseOverview", "CourseClasses", "CourseStudents", "CourseExams", "ExamMarks", "CourseStudentPage", "CoPoPage", "QuickExams", "CapstoneGroups", "CapstoneOverview",
             "StudentHome", "MyCourse", "MyNotifications", "ClassName", "MyClassName", "GroupName", "MyGroupNames",
         )
     }

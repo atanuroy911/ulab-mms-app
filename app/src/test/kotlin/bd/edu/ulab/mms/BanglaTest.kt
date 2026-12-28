@@ -62,4 +62,6 @@ class BanglaTest {
         assertTrue("${(System.nanoTime() - start) / 200_000} us each", System.nanoTime() - start < 2_000_000_000)
         println("BANGLA ${(System.nanoTime() - start) / 200_000} us each")
     }
+
+    @Test fun severalDays() = assertEquals("উপস্থিতি নেওয়া হয়নি: রবি, 27 ডিসেম্বর, সোম, 21 ডিসেম্বর ও আরও 1 দিন", words.of("No attendance for Sun 27 Dec, Mon 21 Dec and 1 more"))
 }

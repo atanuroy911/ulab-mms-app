@@ -50,7 +50,7 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
     val api = App.of(LocalContext.current).api
     val crumbs = remember(nav) { Crumbs(nav, api, setOf("home", "courses", "capstone", "more"), ::placeName) }
     val back = crumbs::leave
-    val open: (String) -> Unit = { to -> if (to in listOf("home", "courses", "capstone", "more")) nav.toTab(to) else nav.navigate(to) { launchSingleTop = true } }
+    val open: (String) -> Unit = { to -> if (to in listOf("home", "courses", "capstone", "more")) nav.toTab(to) else nav.toPage(to) }
     TabbedApp(
         listOf(
             Tab("home", "Home", Icons.Outlined.Home, Icons.Filled.Home, waiting),
@@ -92,6 +92,7 @@ fun TeacherApp(link: String?, onLinkOpened: () -> Unit) {
         course("/classes") { ClassesPage(it.arg("id"), back, open) }
         course("/code", "Attendance", "classes") { CodePage(it.arg("id"), back) }
         course("/class/{classId}", "Attendance", "classes") { ClassPage(it.arg("id"), it.arg("classId"), back) }
+        course("/sheet/{day}", "Attendance", "classes") { SheetPage(it.arg("id"), it.arg("day"), back) }
         course("/checkin", "Attendance", "classes") { CheckInSettingsPage(it.arg("id"), back) }
         course("/tools") { ToolsPage(it.arg("id"), back, open) }
         course("/tools/{tool}", "Mark tools", "tools") { ToolPage(it.arg("id"), it.arg("tool"), back) }

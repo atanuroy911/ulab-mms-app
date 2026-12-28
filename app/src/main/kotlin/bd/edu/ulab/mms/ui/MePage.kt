@@ -44,6 +44,10 @@ import bd.edu.ulab.mms.TodayWidget
 import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.Look
 import bd.edu.ulab.mms.data.NotificationWorker
+import bd.edu.ulab.mms.data.Reminders
+import androidx.compose.material.icons.outlined.Alarm
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.launch
 import bd.edu.ulab.mms.graphql.MeQuery
 import bd.edu.ulab.mms.graphql.SignOutMutation
 import bd.edu.ulab.mms.graphql.SignOutPhoneMutation
@@ -72,6 +76,8 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
     var mailing by remember { mutableStateOf(false) }
     var notify by remember { mutableStateOf(NotificationWorker.canNotify(context)) }
     val ask = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { notify = it }
+    var remind by remember { mutableStateOf(app.session.remind) }
+    val scope = rememberCoroutineScope()
     var offer by remember { mutableStateOf(TodayWidget.canOffer(context)) }
     LifecycleResumeEffect(Unit) { notify = NotificationWorker.canNotify(context); offer = TodayWidget.canOffer(context); onPauseOrDispose {} }
     CardList(modifier) {
@@ -107,6 +113,10 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
                 Item(Icons.Outlined.Notifications, "Notifications", if (notify) { if (teacher) "On: what starts waiting for you" else "On" } else "Off - tap to turn on") {
                     if (!notify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU && app.session.askedNotify.not()) { app.session.askedNotify = true; ask.launch(Manifest.permission.POST_NOTIFICATIONS) }
                     else context.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName))
+                },
+                Item(Icons.Outlined.Alarm, "Class reminders", if (!remind) "Off" else if (notify) "On: about 15 minutes before a class" else "Needs notifications") {
+                    remind = !remind; app.session.remind = remind
+                    scope.launch { Reminders.plan(app) }
                 },
                 Item(Icons.Outlined.SystemUpdate, "Check for updates", "You have version ${BuildConfig.VERSION_NAME}") {
                     act.run { app.updater.check(now = true); say(app.updater.newer?.let { "Version $it is ready" } ?: "You have the newest version") }
@@ -155,11 +165,13 @@ fun MePage(modifier: Modifier = Modifier, openReport: () -> Unit, openLook: () -
         }
     }
     if (leaving) {
-        Ask("Sign out?", "You will need to sign in again to use the app on this phone.", "Sign out", onNo = { leaving = false }, onYes = {
+        val waiting by app.unsent.all.collectAsStateWithLifecycle()
+        Ask("Sign out?", if (waiting.empty) "You will need to sign in again to use the app on this phone." else "Marks or attendance on this phone have not been sent yet. Signing out deletes them.", "Sign out", onNo = { leaving = false }, onYes = {
             leaving = false
             act.run {
                 // Without a connection the phone still forgets everything; the server's side runs out on its own.
                 try { app.api.change(SignOutMutation()) } catch (e: ApiException) { if (!e.offline && e.code != ApiException.SIGNED_OUT) throw e }
+                app.unsent.forget()
                 app.session.clear()
             }
         })

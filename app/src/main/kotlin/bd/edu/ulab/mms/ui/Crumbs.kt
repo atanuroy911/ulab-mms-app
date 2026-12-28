@@ -69,7 +69,7 @@ class Crumbs(private val nav: NavHostController, private val api: Api, private v
             // Back to where the way began. Not as the tab bar goes there: that would bring back the very page that is being left.
             nav.popBackStack(to, false) -> {}
             to in tabs -> nav.navigate(to) { popUpTo(nav.graph.findStartDestination().id); launchSingleTop = true }
-            else -> nav.navigate(to) { launchSingleTop = true }
+            else -> nav.toPage(to)
         }
     }
 

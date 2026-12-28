@@ -15,6 +15,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import bd.edu.ulab.mms.data.LINK_HOSTS
 import bd.edu.ulab.mms.data.NotificationWorker
+import bd.edu.ulab.mms.data.Reminders
 import bd.edu.ulab.mms.data.Updater
 import bd.edu.ulab.mms.data.openInBrowser
 import bd.edu.ulab.mms.data.shortcuts
@@ -50,7 +51,7 @@ class MainActivity : ComponentActivity() {
                 Backdrop {
                     val person by app.session.person.collectAsStateWithLifecycle()
                     LaunchedEffect(person?.role) { if (person != null) app.looks.refresh() }
-                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role) }
+                    LaunchedEffect(person?.role) { NotificationWorker.schedule(this@MainActivity, person?.role); Reminders.plan(app) }
                     LaunchedEffect(person?.role, Language.bangla) { shortcuts(this@MainActivity, person?.role); TodayWidget.refresh(this@MainActivity) }
                     // No page here for it, or it is for the other kind of account: the website shows it.
                     val route = link?.let { if (person?.role == Role.TEACHER) teacherRoute(it.pathAndQuery()) else studentRoute(it.pathAndQuery()) }
@@ -68,8 +69,16 @@ class MainActivity : ComponentActivity() {
     }
 
     /** Whatever was done here (a class opened, say) shows on the home screen by the time they are back there. */
+    override fun onStart() {
+        super.onStart()
+        App.of(this).inFront = true
+        App.of(this).unsent.now()
+    }
+
     override fun onStop() {
         super.onStop()
+        App.of(this).inFront = false
+        lifecycleScope.launch { Reminders.plan(App.of(this@MainActivity)) }
         TodayWidget.refresh(this)
     }
 

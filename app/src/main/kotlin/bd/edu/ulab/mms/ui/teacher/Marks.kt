@@ -22,7 +22,9 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import bd.edu.ulab.mms.ui.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,11 +41,16 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import bd.edu.ulab.mms.App
+import bd.edu.ulab.mms.data.ApiException
 import bd.edu.ulab.mms.data.MarkEntry
+import bd.edu.ulab.mms.data.UnsentExam
+import bd.edu.ulab.mms.data.UnsentMark
+import bd.edu.ulab.mms.data.markInput
+import bd.edu.ulab.mms.ui.OutlinedButton
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import bd.edu.ulab.mms.graphql.ExamMarksQuery
 import bd.edu.ulab.mms.graphql.SaveMarksMutation
 import bd.edu.ulab.mms.graphql.fragment.ExamMarksFields
-import bd.edu.ulab.mms.graphql.type.MarkInput
 import bd.edu.ulab.mms.ui.Ask
 import bd.edu.ulab.mms.ui.Block
 import bd.edu.ulab.mms.ui.Button
@@ -63,7 +70,6 @@ import bd.edu.ulab.mms.ui.rememberAct
 import bd.edu.ulab.mms.ui.rememberLoaded
 import bd.edu.ulab.mms.ui.warn
 import bd.edu.ulab.mms.ui.weight
-import com.apollographql.apollo.api.Optional
 
 /** What is typed but not saved, by student record ID: one box, or one per CO and the Non-CO one. */
 private val typedSaver = mapSaver<SnapshotStateMap<String, List<String>>>(
@@ -73,7 +79,11 @@ private val typedSaver = mapSaver<SnapshotStateMap<String, List<String>>>(
 
 @Composable
 fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> Unit) {
-    val api = App.of(LocalContext.current).api
+    val app = App.of(LocalContext.current)
+    val api = app.api
+    val all by app.unsent.all.collectAsStateWithLifecycle()
+    /** Typed without a connection, by student record ID. */
+    val waiting = all.exams.find { it.examId == examId }?.marks.orEmpty().associateBy { it.recordId }
     val loaded = rememberLoaded("marks") { a -> listOfNotNull(a.query(ExamMarksQuery(courseId, examId)).course?.exam?.examMarksFields) }
     val typed = rememberSaveable(saver = typedSaver) { mutableStateMapOf() }
     var search by rememberSaveable { mutableStateOf("") }
@@ -86,20 +96,31 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
     val say = LocalSay.current
     val exam = loaded.data?.firstOrNull()
 
+    // Something kept here has gone out in the background: the page shows what the server has now.
+    var before by remember { mutableIntStateOf(waiting.size) }
+    LaunchedEffect(waiting.size) { if (waiting.size < before) loaded.refresh(pulled = true); before = waiting.size }
+
     fun save(e: ExamMarksFields) = act.run {
         said = null
         val sent = typed.toMap()
         val marks = sent.mapNotNull { (id, boxes) ->
-            when (val x = MarkEntry.read(boxes, e.cos, e.outOf, e.questions)) {
-                is MarkEntry.Mark -> MarkInput(studentRecordId = id, mark = Optional.present(x.total), coMarks = Optional.presentIfNotNull(x.cos), nonCoMark = Optional.presentIfNotNull(x.nonCo), questionMarks = Optional.presentIfNotNull(x.questions))
-                MarkEntry.Clear -> MarkInput(studentRecordId = id, clear = Optional.present(true))
-                is MarkEntry.Wrong -> null
-            }
+            markInput(id, MarkEntry.read(boxes, e.cos, e.outOf, e.questions))
         }
-        val r = api.change(SaveMarksMutation(courseId, examId, marks)).saveMarks
+        fun keep() {
+            val on = e.marks.associateBy { it.student.studentFields.recordId }
+            app.unsent.keep(UnsentExam(courseId, examId, e.name, e.cos, e.outOf, e.questions, sent.mapNotNull { (id, boxes) ->
+                on[id]?.let { UnsentMark(id, it.student.studentFields.name, boxes, MarkEntry.boxes(e.cos, it.mark, it.coMarks, it.nonCoMark, e.questions, it.questionMarks), it.mark) }
+            }))
+            sent.forEach { (id, v) -> if (typed[id] == v) typed.remove(id) }
+            say("Kept on this phone. It goes out when there is a connection.")
+        }
+        // The page is from before the connection went: what is there now has to be looked at first.
+        if (loaded.old != null) return@run keep()
+        val r = try { api.change(SaveMarksMutation(courseId, examId, marks)).saveMarks } catch (x: ApiException) { if (x.offline) return@run keep() else throw x }
         val refused = r.refused.associate { it.studentRecordId to it.reason }
         // What was refused, or typed meanwhile, stays in its box.
         sent.forEach { (id, v) -> if (id !in refused && typed[id] == v) typed.remove(id) }
+        app.unsent.drop(examId, sent.keys - refused.keys)
         loaded.set(listOf(r.exam.examMarksFields))
         val names = r.exam.examMarksFields.marks.associate { it.student.studentFields.recordId to it.student.studentFields.name }
         say("Saved ${count(r.saved, "mark")}")
@@ -115,7 +136,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
                 IconButton({ menu = true }) { Icon(Icons.Outlined.MoreVert, "More") }
                 DropdownMenu(menu, { menu = false }) {
                     // Those who left the course are not marked absent with the rest.
-                    val empty = exam.marks.filter { it.mark == null && !it.student.studentFields.withdrawn && it.student.studentFields.recordId !in typed }
+                    val empty = exam.marks.filter { it.mark == null && !it.student.studentFields.withdrawn && it.student.studentFields.recordId !in typed && it.student.studentFields.recordId !in waiting }
                     DropdownMenuItem({ Text(if (empty.isEmpty()) "Nobody is without a mark" else "Put 0 for the ${empty.size} without a mark") }, {
                         menu = false; said = null
                         empty.forEach { x -> typed[x.student.studentFields.recordId] = MarkEntry.boxes(exam.cos, null, null, null, exam.questions).map { "0" } }
@@ -141,7 +162,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
         LoadedPage(loaded, m) { found ->
             val e = found.firstOrNull()
             val q = search.trim()
-            val shown = e?.marks.orEmpty().filter { x -> val s = x.student.studentFields; (q.isEmpty() || s.name.contains(q, true) || s.studentId.contains(q, true)) && (!left || x.mark == null) }
+            val shown = e?.marks.orEmpty().filter { x -> val s = x.student.studentFields; (q.isEmpty() || s.name.contains(q, true) || s.studentId.contains(q, true)) && (!left || x.mark == null && s.recordId !in waiting) }
             CardList {
                 if (e == null) {
                     item { Quiet("This exam was not found.") }
@@ -157,7 +178,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
                 }
                 act.error?.let { item { Notice(it.message.orEmpty()) } }
                 said?.let { item { Notice(it) } }
-                val none = e.marks.count { it.mark == null }
+                val none = e.marks.count { it.mark == null && it.student.studentFields.recordId !in waiting }
                 if (e.marks.size > 5) item {
                     Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         TextBox(search, { search = it }, "Find by name or ID", icon = Icons.Outlined.Search)
@@ -165,7 +186,7 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
                     }
                 }
                 if (shown.isEmpty()) item { Quiet(if (e.marks.isEmpty()) "This class has no students yet." else if (q.isEmpty()) "Everyone has a mark." else "Nobody matches \"$q\".") }
-                items(shown.size, { shown[it].student.studentFields.recordId }) { i -> StudentRow(e, shown[i], typed) { said = null } }
+                items(shown.size, { shown[it].student.studentFields.recordId }) { i -> val id = shown[i].student.studentFields.recordId; StudentRow(e, shown[i], waiting[id], typed, { app.unsent.drop(examId, setOf(id)) }, { app.unsent.insist(examId, id) }) { said = null } }
             }
         }
     }
@@ -177,9 +198,9 @@ fun MarksPage(courseId: String, examId: String, back: () -> Unit, tools: () -> U
 }
 
 @Composable
-private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: SnapshotStateMap<String, List<String>>, onType: () -> Unit) = Block {
+private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, waiting: UnsentMark?, typed: SnapshotStateMap<String, List<String>>, giveUp: () -> Unit, insist: () -> Unit, onType: () -> Unit) = Block {
     val s = m.student.studentFields
-    val saved = MarkEntry.boxes(e.cos, m.mark, m.coMarks, m.nonCoMark, e.questions, m.questionMarks)
+    val saved = waiting?.boxes ?: MarkEntry.boxes(e.cos, m.mark, m.coMarks, m.nonCoMark, e.questions, m.questionMarks)
     val split = e.cos > 0 || e.questions > 0
     val boxes = typed[s.recordId] ?: saved
     fun change(at: Int, text: String) {
@@ -211,6 +232,19 @@ private fun StudentRow(e: ExamMarksFields, m: ExamMarksFields.Mark, typed: Snaps
         is MarkEntry.Wrong -> Text(entry.why, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
         is MarkEntry.Mark -> Quiet(if (split) "Total ${number(entry.total)} of ${number(e.outOf)}, not saved yet" else "Not saved yet")
         MarkEntry.Clear -> Text("The mark will be removed", color = MaterialTheme.colorScheme.warn, style = MaterialTheme.typography.bodySmall)
-        null -> if (split) m.mark?.let { Quiet("Total ${number(it)} of ${number(e.outOf)}") }
+        null -> if (waiting != null) Waiting(waiting, giveUp, insist) else if (split) m.mark?.let { Quiet("Total ${number(it)} of ${number(e.outOf)}") }
+    }
+}
+
+/** Under a mark that is only on this phone so far: that it waits, or what stands in its way. */
+@Composable
+private fun Waiting(w: UnsentMark, giveUp: () -> Unit, insist: () -> Unit) {
+    val problem = w.problem
+    if (!w.stuck) return Quiet("Waiting for a connection")
+    val theirs = w.theirMark?.let { number(it) }
+    Text(problem ?: if (theirs == null) "This mark was removed somewhere else meanwhile." else "Changed to $theirs somewhere else meanwhile.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+    FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        OutlinedButton(giveUp) { Text(if (problem != null) "Discard mine" else if (theirs == null) "Leave it removed" else "Keep $theirs") }
+        OutlinedButton(insist) { Text(if (problem != null) "Try again" else "Use mine") }
     }
 }

@@ -21,8 +21,6 @@ import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material3.CircularProgressIndicator
 import bd.edu.ulab.mms.ui.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.MaterialTheme
 import bd.edu.ulab.mms.ui.corner
 import bd.edu.ulab.mms.ui.OutlinedButton
@@ -43,7 +41,6 @@ import androidx.compose.ui.graphics.FilterQuality
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -143,8 +140,6 @@ fun CodePage(courseId: String, back: () -> Unit) {
     }
 }
 
-private val STATUSES = listOf(AttendanceStatus.PRESENT to "Present", AttendanceStatus.LATE to "Late", AttendanceStatus.ABSENT to "Absent")
-
 /** One class: everyone, one tap each. */
 @Composable
 fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
@@ -182,14 +177,7 @@ fun ClassPage(courseId: String, classId: String, back: () -> Unit) {
                                 Quiet(listOfNotNull(s.studentId, if (r.selfCheckIn) r.at?.let { "checked in ${time(it)}" } else null, r.note).joinToString(" · "))
                             }
                         }
-                        androidx.compose.foundation.layout.Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            STATUSES.forEach { (status, label) ->
-                                val on = when (status) { AttendanceStatus.PRESENT -> MaterialTheme.colorScheme.good; AttendanceStatus.LATE -> MaterialTheme.colorScheme.warn; else -> MaterialTheme.colorScheme.error }
-                                FilterChip(selected = r.status == status, modifier = Modifier.weight(1f), enabled = !act.busy, colors = FilterChipDefaults.filterChipColors(selectedContainerColor = on.copy(alpha = 0.18f), selectedLabelColor = on), label = { Text(label, Modifier.fillMaxWidth(), textAlign = TextAlign.Center) }, onClick = {
-                                    if (r.status != status) act.run { loaded.set(listOf(api.change(SetAttendanceMutation(courseId, classId, s.recordId, status)).setAttendance.classRecords)) }
-                                })
-                            }
-                        }
+                        StatusChips(r.status, !act.busy) { status -> act.run { loaded.set(listOf(api.change(SetAttendanceMutation(courseId, classId, s.recordId, status)).setAttendance.classRecords)) } }
                     }
                 }
             }

@@ -87,6 +87,16 @@ class SessionStore(context: Context) {
         get() = (if (BuildConfig.DEBUG) prefs.getString("server", null) else null) ?: BuildConfig.SERVER
         set(value) = prefs.edit { putString("server", value.trim().trimEnd('/')) }
 
+    /** A reminder before each class. */
+    var remind: Boolean
+        get() = prefs.getBoolean("remind", true)
+        set(value) = prefs.edit { putBoolean("remind", value) }
+
+    /** The class a reminder was last shown for, by its start. */
+    var reminded: String?
+        get() = prefs.getString("reminded", null)
+        set(value) = prefs.edit { putString("reminded", value) }
+
     /** The newest notification already shown outside the app. */
     var lastNotified: String?
         get() = prefs.getString("lastNotified", null)

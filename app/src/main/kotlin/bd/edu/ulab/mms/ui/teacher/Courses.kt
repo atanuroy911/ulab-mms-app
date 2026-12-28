@@ -181,6 +181,10 @@ fun ClassesPage(id: String, back: () -> Unit, open: (String) -> Unit) = Page("At
                             Quiet("Start one and students check in with their phones.")
                             Button({ act.run { api.change(StartClassMutation(id)); open("course/$id/code") } }, Modifier.fillMaxWidth(), !act.busy) { Text(if (act.busy) "Starting…" else "Start attendance") }
                             Link("For another day") { otherDay = true }
+                            if (loaded.old != null || act.error?.offline == true) {
+                                Quiet("No connection? Take it by hand and it goes out later.")
+                                OutlinedButton({ open("course/$id/sheet/${LocalDate.now()}") }, Modifier.fillMaxWidth()) { Text("Take it by hand") }
+                            }
                         }
                     }
                 }

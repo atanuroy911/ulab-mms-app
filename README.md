@@ -28,6 +28,9 @@ for opens in the browser.
 Still on the website, one tap away and signed in: running the checks on practical answers, passkeys, security and AI assistant
 settings, and everything for admins and coordinators.
 
+Marks and attendance can be taken without a connection: they wait on the phone and go out by themselves. Nothing somebody else entered
+meanwhile is overwritten; the teacher is asked. A reminder comes 10 to 20 minutes before a class (*Account*, Class reminders).
+
 Without a connection the main pages show what they had last, and from when. A long press on the app's icon goes straight to checking in,
 the courses or the search.
 
@@ -81,6 +84,12 @@ Publish the website first when its API changed: until it runs that version, new 
   `npx tsx scripts/export-graphql-schema.ts ../ulab-mms-app/app/src/main/graphql/schema.graphqls` in `ulab-mms`.
 - **Updates** (`data/Updater.kt`): looked for when the app opens and once a day; downloads the release, checks that it is this app and
   newer, and hands it to the phone's installer (Android asks people once to allow that). The first start of a new version signs out.
+- **Waiting work** (`data/Unsent.kt`): each mark is kept with the value that was there when it was typed. Before sending, the exam is
+  asked for again and `judge()` decides: send, already there, or changed meanwhile. A day's attendance goes out once the teacher is
+  finished with the sheet, to a class of its own. It is encrypted, survives an update's sign-out, and goes when the person signs out or
+  somebody else signs in.
+- **Class reminders** (`data/Reminders.kt`): one alarm for the next class, from the classes the phone has. Set again at every start and
+  whenever the app looks for news, so a restarted phone gets it back.
 - **English and Bangla**: people choose on the sign-in page or under Account; it stays on the phone. The code is written in
   English, and `app/src/main/res/raw/bn.txt` has the Bangla of each text (its first lines say how to write one). A new text needs
   a line there, otherwise it shows in English; debug builds log those (`adb logcat -s Bangla`). `ui/Words.kt` has the `Text` and

@@ -21,9 +21,12 @@ import org.json.JSONObject
 /** Something the person can read. code and reason are the server's (lib/graphql/context.ts). */
 class ApiException(message: String, val code: String? = null, val reason: String? = null) : Exception(message) {
     val offline get() = code == OFFLINE
+    /** Nothing wrong with what was asked: the connection, the server or the sign-in. The same again may well work. */
+    val passing get() = code in setOf(OFFLINE, BUSY, SIGNED_OUT)
 
     companion object {
         const val OFFLINE = "OFFLINE"
+        const val BUSY = "BUSY"
         const val SIGNED_OUT = "UNAUTHENTICATED"
     }
 }
@@ -147,7 +150,7 @@ class Api(private val session: SessionStore, private val kept: Kept) {
         r.data?.let { return it }
         throw when (val e = r.exception) {
             is ApolloNetworkException -> ApiException("No connection. Check your internet and try again.", ApiException.OFFLINE)
-            is ApolloHttpException -> ApiException(if (e.statusCode == 429) "Too many requests - wait a minute." else "The server isn't answering properly (${e.statusCode}). Try again in a moment.")
+            is ApolloHttpException -> ApiException(if (e.statusCode == 429) "Too many requests - wait a minute." else "The server isn't answering properly (${e.statusCode}). Try again in a moment.", ApiException.BUSY)
             else -> ApiException("Something went wrong. Please try again.")
         }
     }
